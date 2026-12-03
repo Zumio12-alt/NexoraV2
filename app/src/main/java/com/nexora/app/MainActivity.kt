@@ -11,31 +11,62 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.matchParentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Gamepad
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,12 +79,18 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexora.app.monitoring.DeviceMonitor
@@ -62,14 +99,25 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Bg = Color(0xFF080B12)
-private val Panel = Color(0xFF111827)
-private val PanelRaised = Color(0xFF1A263A)
-private val Accent = Color(0xFF9B8CFF)
-private val Cyan = Color(0xFF42D9E8)
-private val Ink = Color(0xFFF4F6FF)
-private val Muted = Color(0xFF98A4B8)
-private val Stroke = Color(0xFF263249)
+private val Night = Color(0xFF070B14)
+private val SurfaceA = Color(0xFF101827)
+private val SurfaceB = Color(0xFF172338)
+private val SurfaceC = Color(0xFF202E45)
+private val Cyan = Color(0xFF55E6F2)
+private val Violet = Color(0xFF9B8CFF)
+private val White = Color(0xFFF4F7FF)
+private val SecondaryText = Color(0xFF9AAAC1)
+private val Hairline = Color(0xFF293850)
+private val Green = Color(0xFF7CE6B1)
+
+private data class NavPage(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
+private val pages = listOf(
+    NavPage("Home", Icons.Filled.Dashboard),
+    NavPage("Games", Icons.Filled.Gamepad),
+    NavPage("Sessions", Icons.Filled.History),
+    NavPage("Settings", Icons.Filled.Settings)
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,16 +125,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
-                    primary = Accent,
-                    secondary = Cyan,
-                    background = Bg,
-                    surface = Panel,
-                    onSurface = Ink
+                    primary = Cyan,
+                    secondary = Violet,
+                    background = Night,
+                    surface = SurfaceA,
+                    onSurface = White
                 )
             ) {
-                Surface(modifier = Modifier.fillMaxSize(), color = Bg) {
-                    NexoraApp()
-                }
+                NexoraApp()
             }
         }
     }
@@ -104,7 +150,7 @@ private fun NexoraApp() {
     var storage by remember { mutableStateOf("Reading…") }
     var thermal by remember { mutableStateOf("Reading…") }
     var network by remember { mutableStateOf("Checking…") }
-    var lastUpdated by remember { mutableStateOf("Waiting for first reading") }
+    var lastUpdated by remember { mutableStateOf("--:--:--") }
     var games by remember { mutableStateOf(discoverGames(context, prefs)) }
     var activeName by remember { mutableStateOf(prefs.getString("active_name", null)) }
     var activePackage by remember { mutableStateOf(prefs.getString("active_package", null)) }
@@ -157,253 +203,333 @@ private fun NexoraApp() {
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFF080B12), Color(0xFF111A2B), Color(0xFF080B12))
-                )
-            )
-    ) {
-        Column(
+    Scaffold(
+        containerColor = Night,
+        bottomBar = {
+            NavigationBar(
+                containerColor = Color(0xFF0B1220),
+                contentColor = White,
+                tonalElevation = 0.dp
+            ) {
+                pages.forEach { item ->
+                    val selected = page == item.label
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { page = item.label },
+                        icon = {
+                            Icon(
+                                item.icon,
+                                contentDescription = item.label,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                item.label,
+                                fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                        },
+                        alwaysShowLabel = true
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            AppHeader(lastUpdated)
-            HeroPanel(activeName, started, elapsed)
-            ScreenTabs(selected = page, onSelect = { page = it })
-
-            AnimatedContent(
-                targetState = page,
-                transitionSpec = {
-                    fadeIn(tween(180)) togetherWith fadeOut(tween(120))
-                },
-                label = "page-content"
-            ) { currentPage ->
-                when (currentPage) {
-                    "Home" -> HomeScreen(
-                        ram = ram,
-                        battery = battery,
-                        storage = storage,
-                        thermal = thermal,
-                        network = network,
-                        activeName = activeName,
-                        started = started,
-                        elapsed = elapsed,
-                        onOpenGames = { page = "Games" },
-                        onEndSession = {
-                            val date = SimpleDateFormat(
-                                "yyyy-MM-dd HH:mm",
-                                Locale.getDefault()
-                            ).format(Date(started))
-                            history.add(
-                                0,
-                                "${activeName ?: "Game"} • ${duration(elapsed)} • $date"
-                            )
-                            while (history.size > 50) {
-                                history.removeAt(history.lastIndex)
-                            }
-                            prefs.edit()
-                                .putStringSet("history", history.toSet())
-                                .remove("started")
-                                .remove("active_name")
-                                .remove("active_package")
-                                .apply()
-                            started = 0L
-                            activeName = null
-                            activePackage = null
-                        }
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF0B1424), Night, Color(0xFF080D17))
                     )
-
-                    "Games" -> GamesScreen(
-                        games = games,
-                        prefs = prefs,
-                        activeSession = started > 0L,
-                        onRefresh = { games = discoverGames(context, prefs) },
-                        onLaunch = { packageName ->
-                            context.packageManager
-                                .getLaunchIntentForPackage(packageName)
-                                ?.let {
+                )
+                .padding(innerPadding)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(19.dp)
+            ) {
+                TopBar(lastUpdated)
+                AnimatedContent(
+                    targetState = page,
+                    transitionSpec = {
+                        (fadeIn(tween(220)) + slideInHorizontally(
+                            animationSpec = tween(260, easing = FastOutSlowInEasing),
+                            initialOffsetX = { it / 18 }
+                        )) togetherWith fadeOut(tween(130))
+                    },
+                    label = "nexora-page"
+                ) { selected ->
+                    when (selected) {
+                        "Home" -> DashboardScreen(
+                            ram, battery, storage, thermal, network,
+                            activeName, started, elapsed,
+                            onGames = { page = "Games" },
+                            onEnd = {
+                                val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+                                    .format(Date(started))
+                                history.add(0, "${activeName ?: "Game"} • ${duration(elapsed)} • $date")
+                                while (history.size > 50) history.removeAt(history.lastIndex)
+                                prefs.edit()
+                                    .putStringSet("history", history.toSet())
+                                    .remove("started")
+                                    .remove("active_name")
+                                    .remove("active_package")
+                                    .apply()
+                                started = 0L
+                                activeName = null
+                                activePackage = null
+                            }
+                        )
+                        "Games" -> GameLibrary(
+                            games, prefs, started > 0L,
+                            onRefresh = { games = discoverGames(context, prefs) },
+                            onLaunch = { packageName ->
+                                context.packageManager.getLaunchIntentForPackage(packageName)?.let {
                                     it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                     context.startActivity(it)
                                 }
-                        },
-                        onStartSession = { game ->
-                            if (started == 0L) {
-                                activeName = game.first
-                                activePackage = game.second
-                                started = System.currentTimeMillis()
-                                prefs.edit()
-                                    .putString("active_name", activeName)
-                                    .putString("active_package", activePackage)
-                                    .putLong("started", started)
-                                    .apply()
-                                page = "Home"
+                            },
+                            onStart = { game ->
+                                if (started == 0L) {
+                                    activeName = game.first
+                                    activePackage = game.second
+                                    started = System.currentTimeMillis()
+                                    prefs.edit()
+                                        .putString("active_name", activeName)
+                                        .putString("active_package", activePackage)
+                                        .putLong("started", started)
+                                        .apply()
+                                    page = "Home"
+                                }
                             }
-                        }
-                    )
-
-                    "Sessions" -> SessionsScreen(
-                        started = started,
-                        activeName = activeName,
-                        elapsed = elapsed,
-                        history = history,
-                        onClear = {
-                            history.clear()
-                            prefs.edit().remove("history").apply()
-                        }
-                    )
-
-                    else -> SettingsScreen(
-                        onRefreshGames = { games = discoverGames(context, prefs) },
-                        onClearHistory = {
-                            history.clear()
-                            prefs.edit().remove("history").apply()
-                        }
-                    )
+                        )
+                        "Sessions" -> SessionScreen(
+                            started, activeName, elapsed, history,
+                            onClear = {
+                                history.clear()
+                                prefs.edit().remove("history").apply()
+                            }
+                        )
+                        else -> SettingsScreen(
+                            onRefresh = { games = discoverGames(context, prefs) },
+                            onClear = {
+                                history.clear()
+                                prefs.edit().remove("history").apply()
+                            }
+                        )
+                    }
                 }
+                Text(
+                    "NEXORA  /  GAMING PERFORMANCE SUITE  /  1.1.0",
+                    color = Color(0xFF64758E),
+                    fontSize = 9.sp,
+                    letterSpacing = 1.1.sp,
+                    modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 12.dp),
+                    textAlign = TextAlign.Center
+                )
             }
-
-            Text(
-                "NEXORA • VERSION 1.1.0",
-                color = Muted,
-                fontSize = 10.sp,
-                letterSpacing = 1.sp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 12.dp),
-                textAlign = TextAlign.Center
-            )
         }
     }
 }
 
 @Composable
-private fun AppHeader(lastUpdated: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+private fun TopBar(updated: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(43.dp)
+                    .shadow(12.dp, RoundedCornerShape(14.dp), ambientColor = Cyan.copy(alpha = 0.18f))
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Brush.linearGradient(listOf(Cyan, Violet))),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    "N E X O R A",
-                    color = Cyan,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 2.5.sp
-                )
-                Text(
-                    "Gaming Performance Suite",
-                    color = Ink,
-                    fontSize = 19.sp,
-                    lineHeight = 24.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                Icon(Icons.Filled.Bolt, contentDescription = null, tint = Night, modifier = Modifier.size(25.dp))
             }
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = PanelRaised,
-                border = BorderStroke(1.dp, Stroke)
-            ) {
-                Text(
-                    "● LIVE",
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
-                    color = Cyan,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("NEXORA", color = White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 2.4.sp)
+                Text("GAMING COMMAND CENTER", color = SecondaryText, fontSize = 8.sp, letterSpacing = 1.35.sp)
+            }
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                val pulse by rememberInfiniteTransition(label = "live-pulse").animateFloat(
+                    initialValue = 0.45f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(tween(900)),
+                    label = "live-alpha"
                 )
+                Box(Modifier.size(6.dp).clip(CircleShape).background(Cyan.copy(alpha = pulse)))
+                Text("LIVE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+            }
+            Text(updated, color = SecondaryText, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun DashboardScreen(
+    ram: String, battery: String, storage: String, thermal: String, network: String,
+    activeName: String?, started: Long, elapsed: Long,
+    onGames: () -> Unit, onEnd: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(17.dp)) {
+        CommandHero(activeName, started, elapsed, onGames)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            SectionHeading("DEVICE TELEMETRY", "LIVE SYSTEM READOUT")
+            Text("2 SEC", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            MetricTile("MEMORY", ram, Icons.Filled.Memory, Cyan, Modifier.weight(1f))
+            MetricTile("BATTERY", battery, Icons.Filled.BatteryFull, Violet, Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+            MetricTile("STORAGE", storage, Icons.Filled.Storage, Violet, Modifier.weight(1f))
+            MetricTile("THERMAL", thermal, Icons.Filled.Thermostat, Color(0xFFFFB86B), Modifier.weight(1f))
+        }
+        NetworkTile(network)
+        SectionHeading("SESSION CONTROL", "PLAY TIME TRACKER")
+        if (started > 0L) {
+            ActiveSessionCard(activeName ?: "Game", elapsed, onEnd)
+        } else {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = SurfaceA),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(17.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("NO ACTIVE SESSION", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Pick a game to start tracking your play time.", color = SecondaryText, fontSize = 11.sp, lineHeight = 16.sp)
+                    }
+                    Box(
+                        Modifier.size(43.dp).clip(CircleShape).background(Cyan.copy(alpha = 0.13f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, null, tint = Cyan)
+                    }
+                }
             }
         }
         Text(
-            "DEVICE CONTROL CENTER  •  UPDATED $lastUpdated",
-            color = Muted,
-            fontSize = 9.sp,
-            letterSpacing = 0.8.sp
+            "Thermal is Android's device severity status. Network reports connection type and validation—not ping. Profiles are saved preferences, not hardware overclocking.",
+            color = SecondaryText, fontSize = 10.sp, lineHeight = 15.sp
         )
     }
 }
 
 @Composable
-private fun HeroPanel(activeName: String?, started: Long, elapsed: Long) {
+private fun CommandHero(activeName: String?, started: Long, elapsed: Long, onGames: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(18.dp, RoundedCornerShape(27.dp), ambientColor = Violet.copy(alpha = 0.12f))
+            .clip(RoundedCornerShape(27.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF24365A), Color(0xFF152E43), Color(0xFF171D39))
+                )
+            )
+            .border(1.dp, Color(0xFF53638B).copy(alpha = 0.55f), RoundedCornerShape(27.dp))
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val centerX = size.width * 0.88f
+            val centerY = size.height * 0.48f
+            drawCircle(Cyan.copy(alpha = 0.07f), radius = size.minDimension * 0.43f, center = androidx.compose.ui.geometry.Offset(centerX, centerY))
+            drawCircle(Cyan.copy(alpha = 0.16f), radius = size.minDimension * 0.32f, center = androidx.compose.ui.geometry.Offset(centerX, centerY), style = Stroke(width = 1.2.dp.toPx()))
+            drawCircle(Violet.copy(alpha = 0.24f), radius = size.minDimension * 0.22f, center = androidx.compose.ui.geometry.Offset(centerX, centerY), style = Stroke(width = 1.dp.toPx()))
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(21.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            Surface(color = Cyan.copy(alpha = 0.13f), shape = RoundedCornerShape(50)) {
+                Text(
+                    if (started > 0L) "  SESSION IN PROGRESS  " else "  YOUR GAMING HQ  ",
+                    color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.1.sp, modifier = Modifier.padding(vertical = 7.dp, horizontal = 3.dp)
+                )
+            }
+            Text(
+                if (started > 0L) activeName ?: "Gaming session" else "Own your\nplaytime.",
+                color = White, fontSize = 29.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.fillMaxWidth(0.78f)
+            )
+            Text(
+                if (started > 0L) "SESSION ELAPSED  •  ${duration(elapsed)}"
+                else "Your device stats. Your game library. One command center.",
+                color = Color(0xFFC2D1E7), fontSize = 11.sp, lineHeight = 17.sp,
+                modifier = Modifier.fillMaxWidth(0.78f)
+            )
+            if (started == 0L) {
+                Button(
+                    onClick = onGames,
+                    shape = RoundedCornerShape(13.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)
+                ) {
+                    Text("EXPLORE GAMES", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+                    Spacer(Modifier.width(5.dp))
+                    Icon(Icons.Filled.Gamepad, null, modifier = Modifier.size(16.dp))
+                }
+            } else {
+                Text("TRACKING ACTIVE", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionHeading(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(title, color = White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.15.sp)
+        Text(subtitle, color = SecondaryText, fontSize = 9.sp, letterSpacing = 1.sp)
+    }
+}
+
+@Composable
+private fun MetricTile(
+    title: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color, modifier: Modifier = Modifier
+) {
+    val percent = Regex("(\\d{1,3})%").find(value)?.groupValues?.get(1)?.toFloatOrNull()?.div(100f)?.coerceIn(0f, 1f)
+    val progress by animateFloatAsState(percent ?: 0f, tween(500), label = "tile-progress-$title")
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = PanelRaised),
-        border = BorderStroke(1.dp, Accent.copy(alpha = 0.35f))
+        modifier = modifier.animateContentSize(),
+        shape = RoundedCornerShape(21.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceA),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF202D4B), Color(0xFF142B3D), Color(0xFF171D35))
-                    )
-                )
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                "YOUR DEVICE, IN FOCUS",
-                color = Cyan,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.6.sp
-            )
-            Text(
-                if (started > 0L) "Gaming session active" else "Ready for your next session",
-                color = Ink,
-                fontSize = 21.sp,
-                lineHeight = 27.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                if (started > 0L) "${activeName ?: "Game"}  •  ${duration(elapsed)}"
-                else "Live device insights and gaming activity, together.",
-                color = Color(0xFFB8C6DD),
-                fontSize = 12.sp,
-                lineHeight = 18.sp
-            )
-        }
-    }
-}
-
-@Composable
-private fun ScreenTabs(selected: String, onSelect: (String) -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = Panel,
-        border = BorderStroke(1.dp, Stroke)
-    ) {
-        Row(
-            modifier = Modifier.padding(5.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            listOf("Home", "Games", "Sessions", "Settings").forEach { tab ->
-                val isSelected = selected == tab
-                Surface(
-                    onClick = { onSelect(tab) },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(13.dp),
-                    color = if (isSelected) Accent.copy(alpha = 0.22f) else Color.Transparent
-                ) {
-                    Text(
-                        tab,
-                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 12.dp),
-                        color = if (isSelected) Ink else Muted,
-                        fontSize = 10.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1
-                    )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Box(Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(tint.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
+                    Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
+                }
+                if (percent != null) Text("${(percent * 100).toInt()}%", color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(title, color = SecondaryText, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(value, color = White, fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(SurfaceC)) {
+                if (percent != null) {
+                    Box(Modifier.fillMaxWidth(progress).height(4.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(tint, Cyan))))
                 }
             }
         }
@@ -411,375 +537,277 @@ private fun ScreenTabs(selected: String, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun HomeScreen(
-    ram: String,
-    battery: String,
-    storage: String,
-    thermal: String,
-    network: String,
-    activeName: String?,
-    started: Long,
-    elapsed: Long,
-    onOpenGames: () -> Unit,
-    onEndSession: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle("DEVICE OVERVIEW")
-        MetricCard("MEMORY", ram)
-        MetricCard("BATTERY", battery)
-        MetricCard("STORAGE", storage)
-        MetricCard("THERMAL STATUS", thermal)
-        InfoCard("NETWORK", network)
-
-        SectionTitle("GAMING SESSION")
-        if (started > 0L) {
-            InfoCard("ACTIVE • ${activeName ?: "GAME"}", duration(elapsed))
-            Button(
-                onClick = onEndSession,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("End session")
-            }
-        } else {
-            InfoCard(
-                "NO ACTIVE SESSION",
-                "Choose a game and start a tracked session from your game library."
-            )
-            Button(
-                onClick = onOpenGames,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Open game library")
-            }
+private fun NetworkTile(value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
+            .background(SurfaceA).border(1.dp, Hairline, RoundedCornerShape(19.dp)).padding(15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(Cyan.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Wifi, null, tint = Cyan, modifier = Modifier.size(20.dp))
         }
-        Text(
-            "Thermal shows Android's severity status, not CPU/GPU temperature. Network shows connection status, not ping.",
-            color = Muted,
-            fontSize = 11.sp,
-            lineHeight = 16.sp
-        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text("NETWORK LINK", color = SecondaryText, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(value, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Box(Modifier.size(7.dp).clip(CircleShape).background(if (value.contains("validated", true)) Green else Color(0xFFFFB86B)))
     }
 }
 
 @Composable
-private fun GamesScreen(
+private fun ActiveSessionCard(name: String, elapsed: Long, onEnd: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceB),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Cyan.copy(alpha = 0.3f))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Cyan.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Gamepad, null, tint = Cyan)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(name, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("SESSION ACTIVE", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                }
+                Text("LIVE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            Text(duration(elapsed), color = White, fontSize = 29.sp, fontWeight = FontWeight.Light, letterSpacing = 0.5.sp)
+            Button(
+                onClick = onEnd,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(13.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A2636), contentColor = Color(0xFFFFA6B7))
+            ) {
+                Icon(Icons.Filled.Stop, null, modifier = Modifier.size(17.dp))
+                Spacer(Modifier.width(7.dp))
+                Text("END SESSION", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameLibrary(
     games: List<Pair<String, String>>,
     prefs: android.content.SharedPreferences,
     activeSession: Boolean,
     onRefresh: () -> Unit,
     onLaunch: (String) -> Unit,
-    onStartSession: (Pair<String, String>) -> Unit
+    onStart: (Pair<String, String>) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle("GAME LIBRARY")
-        Text(
-            "${games.size} detected game apps",
-            color = Muted,
-            fontSize = 12.sp
-        )
-        OutlinedButton(
-            onClick = onRefresh,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Rescan installed apps")
+    Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        PageIntro("YOUR LIBRARY", "Every game, ready when you are.", "${games.size} APPS DETECTED")
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Button(
+                onClick = onRefresh, modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(13.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)
+            ) {
+                Icon(Icons.Filled.Refresh, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("RESCAN", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+                onClick = onRefresh, modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(13.dp)
+            ) {
+                Icon(Icons.Filled.Star, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("REFRESH LIST", fontSize = 10.sp)
+            }
         }
-
         if (games.isEmpty()) {
-            InfoCard(
-                "NO GAMES FOUND",
-                "Install a game that appears in the Android launcher, then rescan."
-            )
+            EmptyState("No games detected", "Install a game that appears in your Android launcher, then rescan.")
         }
-
         games.forEach { game ->
             val saved = prefs.getStringSet("saved_games", emptySet()) ?: emptySet()
             val profile = prefs.getString("profile_${game.second}", "Balanced") ?: "Balanced"
+            GameCard(
+                game = game, saved = saved.contains(game.second), profile = profile,
+                activeSession = activeSession,
+                onProfile = {
+                    val next = when (profile) {
+                        "Balanced" -> "Performance"
+                        "Performance" -> "Battery saver"
+                        else -> "Balanced"
+                    }
+                    prefs.edit().putString("profile_${game.second}", next).apply()
+                    onRefresh()
+                },
+                onSave = {
+                    val updated = saved.toMutableSet()
+                    if (updated.contains(game.second)) updated.remove(game.second) else updated.add(game.second)
+                    prefs.edit().putStringSet("saved_games", updated).apply()
+                    onRefresh()
+                },
+                onLaunch = { onLaunch(game.second) },
+                onStart = { onStart(game) }
+            )
+        }
+    }
+}
 
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .animateContentSize(tween(180)),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Panel),
-                border = BorderStroke(1.dp, Stroke)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(15.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
+@Composable
+private fun GameCard(
+    game: Pair<String, String>, saved: Boolean, profile: String, activeSession: Boolean,
+    onProfile: () -> Unit, onSave: () -> Unit, onLaunch: () -> Unit, onStart: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
+        shape = RoundedCornerShape(21.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceA),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                Box(
+                    Modifier.size(47.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(Color(0xFF24445A), Color(0xFF39315F)))),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        game.first,
-                        color = Ink,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        game.second,
-                        color = Muted,
-                        fontSize = 9.sp
-                    )
-                    Text(
-                        "Profile: $profile",
-                        color = Cyan,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                val next = when (profile) {
-                                    "Balanced" -> "Performance"
-                                    "Performance" -> "Battery saver"
-                                    else -> "Balanced"
-                                }
-                                prefs.edit()
-                                    .putString("profile_${game.second}", next)
-                                    .apply()
-                                onRefresh()
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Profile", fontSize = 11.sp, maxLines = 1)
-                        }
-                        Button(
-                            onClick = { onLaunch(game.second) },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Launch", fontSize = 11.sp)
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        TextButton(
-                            onClick = {
-                                val updated = saved.toMutableSet()
-                                if (updated.contains(game.second)) {
-                                    updated.remove(game.second)
-                                } else {
-                                    updated.add(game.second)
-                                }
-                                prefs.edit()
-                                    .putStringSet("saved_games", updated)
-                                    .apply()
-                                onRefresh()
-                            }
-                        ) {
-                            Text(
-                                if (saved.contains(game.second)) "★ Saved" else "☆ Save",
-                                color = Accent
-                            )
-                        }
-                        TextButton(
-                            onClick = { onStartSession(game) },
-                            enabled = !activeSession
-                        ) {
-                            Text("Start session", color = Accent)
-                        }
-                    }
+                    Icon(Icons.Filled.Gamepad, null, tint = Cyan, modifier = Modifier.size(24.dp))
                 }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(game.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(game.second, color = SecondaryText, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (saved) Icon(Icons.Filled.Star, null, tint = Color(0xFFFFD27A), modifier = Modifier.size(17.dp))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("PROFILE  /  $profile", color = Violet, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+                TextButton(onClick = onProfile, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                    Text("CHANGE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onLaunch, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)
+                ) {
+                    Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("LAUNCH", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                OutlinedButton(
+                    onClick = onStart, enabled = !activeSession,
+                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(if (activeSession) "SESSION ACTIVE" else "TRACK SESSION", fontSize = 9.sp, maxLines = 1)
+                }
+            }
+            TextButton(onClick = onSave, modifier = Modifier.align(Alignment.End)) {
+                Text(if (saved) "REMOVE FROM FAVORITES" else "ADD TO FAVORITES", color = SecondaryText, fontSize = 8.sp, letterSpacing = 0.6.sp)
             }
         }
     }
 }
 
 @Composable
-private fun SessionsScreen(
-    started: Long,
-    activeName: String?,
-    elapsed: Long,
-    history: List<String>,
-    onClear: () -> Unit
+private fun SessionScreen(
+    started: Long, activeName: String?, elapsed: Long, history: List<String>, onClear: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle("SESSION HISTORY")
+    Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        PageIntro("PLAYTIME ARCHIVE", "Your sessions, organized.", "${history.size} SAVED SESSIONS")
         if (started > 0L) {
-            InfoCard(
-                "IN PROGRESS • ${activeName ?: "GAME"}",
-                duration(elapsed)
-            )
+            SectionHeading("CURRENT SESSION", "LIVE TRACKING")
+            ActiveSessionCard(activeName ?: "Game", elapsed) { }
+            Text("End the active session from the Home dashboard.", color = SecondaryText, fontSize = 10.sp)
         }
+        SectionHeading("RECENT ACTIVITY", "LATEST FIRST")
         if (history.isEmpty()) {
-            InfoCard(
-                "NO HISTORY YET",
-                "Completed gaming sessions will appear here."
-            )
+            EmptyState("Nothing recorded yet", "Completed gaming sessions will appear here.")
         } else {
-            history.forEach { entry ->
-                InfoCard("COMPLETED SESSION", entry)
-            }
-            OutlinedButton(
-                onClick = onClear,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Clear history")
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsScreen(
-    onRefreshGames: () -> Unit,
-    onClearHistory: () -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SectionTitle("SETTINGS")
-        InfoCard(
-            "LOCAL DATA",
-            "Profiles, saved games, active session, and history are stored on this device."
-        )
-        InfoCard(
-            "GAME PROFILES",
-            "Balanced, Performance, and Battery saver are saved preferences. They do not change Android CPU/GPU limits."
-        )
-        InfoCard(
-            "DEVICE METRICS",
-            "NEXORA uses public Android APIs. It does not fabricate FPS, ping, or RAM-cleaning results."
-        )
-        OutlinedButton(
-            onClick = onRefreshGames,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Refresh game library")
-        }
-        OutlinedButton(
-            onClick = onClearHistory,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Clear session history")
-        }
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        color = Cyan,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.ExtraBold,
-        letterSpacing = 1.5.sp
-    )
-}
-
-@Composable
-private fun MetricCard(title: String, value: String) {
-    val percent = Regex("(\\d{1,3})%")
-        .find(value)
-        ?.groupValues
-        ?.get(1)
-        ?.toFloatOrNull()
-        ?.div(100f)
-        ?.coerceIn(0f, 1f)
-
-    val progress by animateFloatAsState(
-        targetValue = percent ?: 0f,
-        animationSpec = tween(450),
-        label = "progress-$title"
-    )
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(tween(180)),
-        shape = RoundedCornerShape(19.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel),
-        border = BorderStroke(1.dp, Stroke)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                title,
-                color = Cyan,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.2.sp
-            )
-            Text(
-                value,
-                color = Ink,
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .background(Stroke, RoundedCornerShape(50))
-            ) {
-                if (percent != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(progress)
-                            .height(4.dp)
-                            .background(
-                                Brush.horizontalGradient(listOf(Accent, Cyan)),
-                                RoundedCornerShape(50)
-                            )
-                    )
+            history.forEachIndexed { index, entry ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                        .background(SurfaceA).border(1.dp, Hairline, RoundedCornerShape(16.dp)).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Box(Modifier.size(34.dp).clip(CircleShape).background(Violet.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
+                        Text("${index + 1}", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(entry, color = White, fontSize = 11.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
                 }
             }
+            OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
+                Text("CLEAR SESSION HISTORY", fontSize = 10.sp)
+            }
         }
     }
 }
 
 @Composable
-private fun InfoCard(title: String, value: String) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(tween(180)),
-        shape = RoundedCornerShape(19.dp),
-        colors = CardDefaults.cardColors(containerColor = Panel),
-        border = BorderStroke(1.dp, Stroke)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(15.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+private fun SettingsScreen(onRefresh: () -> Unit, onClear: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        PageIntro("PREFERENCES", "Your setup. Your rules.", "LOCAL CONFIGURATION")
+        SettingRow("LOCAL STORAGE", "Game profiles, favorites, active session, and history stay on this device.")
+        SettingRow("GAME PROFILES", "Balanced, Performance, and Battery saver are labels saved per game. They do not alter CPU or GPU limits.")
+        SettingRow("LIVE MONITORING", "Memory, battery, storage, thermal severity, and network validation use Android system APIs.")
+        SettingRow("TRANSPARENT METRICS", "NEXORA does not invent FPS, ping, CPU temperature, or RAM-cleaning results.")
+        Button(
+            onClick = onRefresh, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)
         ) {
-            Text(
-                title,
-                color = Ink,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                value,
-                color = Muted,
-                fontSize = 12.sp,
-                lineHeight = 18.sp
-            )
+            Icon(Icons.Filled.Refresh, null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(7.dp))
+            Text("RESCAN GAME LIBRARY", fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
+        OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
+            Text("CLEAR SESSION HISTORY", fontSize = 10.sp)
+        }
+        Text("NEXORA 1.1.0", color = SecondaryText, fontSize = 10.sp, letterSpacing = 1.5.sp)
     }
 }
 
-private fun discoverGames(
-    context: Context,
-    prefs: android.content.SharedPreferences
-): List<Pair<String, String>> {
+@Composable
+private fun PageIntro(title: String, subtitle: String, meta: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.7.sp)
+        Text(subtitle, color = White, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold)
+        Text(meta, color = SecondaryText, fontSize = 9.sp, letterSpacing = 1.1.sp)
+    }
+}
+
+@Composable
+private fun EmptyState(title: String, message: String) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp))
+            .background(SurfaceA).border(1.dp, Hairline, RoundedCornerShape(21.dp)).padding(22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(Modifier.size(48.dp).clip(CircleShape).background(Violet.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Gamepad, null, tint = Violet, modifier = Modifier.size(23.dp))
+        }
+        Text(title, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(message, color = SecondaryText, fontSize = 11.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun SettingRow(title: String, detail: String) {
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(SurfaceA).border(1.dp, Hairline, RoundedCornerShape(18.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(title, color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+        Text(detail, color = White, fontSize = 12.sp, lineHeight = 18.sp)
+    }
+}
+
+private fun discoverGames(context: Context, prefs: android.content.SharedPreferences): List<Pair<String, String>> {
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     val saved = prefs.getStringSet("saved_games", emptySet()) ?: emptySet()
-
-    return context.packageManager
-        .queryIntentActivities(intent, PackageManager.MATCH_ALL)
+    return context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
         .mapNotNull { item ->
             val app = item.activityInfo?.applicationInfo ?: return@mapNotNull null
             val packageName = app.packageName
             if (packageName == context.packageName) return@mapNotNull null
-            if (app.category != ApplicationInfo.CATEGORY_GAME && !saved.contains(packageName)) {
-                return@mapNotNull null
-            }
+            if (app.category != ApplicationInfo.CATEGORY_GAME && !saved.contains(packageName)) return@mapNotNull null
             item.loadLabel(context.packageManager).toString() to packageName
         }
         .distinctBy { it.second }
@@ -789,19 +817,14 @@ private fun discoverGames(
 private fun networkStatus(context: Context): String {
     val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
     val network = manager.activeNetwork ?: return "Offline • no active network"
-    val capabilities = manager.getNetworkCapabilities(network)
-        ?: return "Connected • details unavailable"
-
+    val capabilities = manager.getNetworkCapabilities(network) ?: return "Connected • details unavailable"
     val type = when {
         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
         else -> "Other network"
     }
-
-    return "$type • " + if (
-        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-    ) {
+    return "$type • " + if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
         "Internet validated"
     } else {
         "Internet not validated"
