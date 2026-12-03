@@ -104,7 +104,7 @@ private fun NexoraApp() {
             Row(Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 listOf("Home", "Games", "Sessions", "Settings").forEach { tab ->
                     val selected = page == tab
-                    Surface(Modifier.weight(1f), onClick = { page = tab }, shape = RoundedCornerShape(13.dp), color = if (selected) Accent.copy(alpha = 0.19f) else Color.Transparent) {
+                    Surface(onClick = { page = tab }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), color = if (selected) Accent.copy(alpha = 0.19f) else Color.Transparent) {
                         Text(tab, Modifier.padding(vertical = 11.dp), color = if (selected) Ink else Muted, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
