@@ -21,12 +21,22 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.nexora.app.monitoring.DeviceMonitor
+import com.nexora.app.monitoring.RamInfo
 
 private val NexoraBackground = Color(0xFF090D16)
 private val NexoraSurface = Color(0xFF141B2A)
@@ -61,6 +71,41 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun NexoraDashboard() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    val deviceMonitor = remember(context) {
+        DeviceMonitor(context)
+    }
+
+    var ramInfo by remember {
+        mutableStateOf<RamInfo?>(null)
+    }
+
+    DisposableEffect(lifecycleOwner, deviceMonitor) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                ramInfo = deviceMonitor.getRamInfo()
+            }
+        }
+
+        lifecycleOwner.lifecycle.addObserver(observer)
+
+        ramInfo = deviceMonitor.getRamInfo()
+
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    val ramValue = ramInfo?.let {
+        "${it.usagePercent}%"
+    } ?: "—"
+
+    val ramDetails = ramInfo?.let {
+        "${it.usedRamMb} MB used / ${it.totalRamMb} MB total"
+    } ?: "Reading memory information..."
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -120,7 +165,7 @@ fun NexoraDashboard() {
                 )
 
                 Text(
-                    text = "Device monitoring will be connected in a later development stage.",
+                    text = "Live system memory information is now available.",
                     color = NexoraMuted,
                     fontSize = 14.sp,
                     lineHeight = 21.sp
@@ -142,13 +187,15 @@ fun NexoraDashboard() {
         ) {
             MetricCard(
                 title = "RAM",
-                value = "—",
+                value = ramValue,
+                detail = ramDetails,
                 modifier = Modifier.weight(1f)
             )
 
             MetricCard(
                 title = "BATTERY",
                 value = "—",
+                detail = "Not connected yet",
                 modifier = Modifier.weight(1f)
             )
         }
@@ -160,12 +207,14 @@ fun NexoraDashboard() {
             MetricCard(
                 title = "STORAGE",
                 value = "—",
+                detail = "Not connected yet",
                 modifier = Modifier.weight(1f)
             )
 
             MetricCard(
                 title = "THERMAL",
                 value = "—",
+                detail = "Not connected yet",
                 modifier = Modifier.weight(1f)
             )
         }
@@ -224,6 +273,7 @@ fun NexoraDashboard() {
 fun MetricCard(
     title: String,
     value: String,
+    detail: String,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -251,6 +301,13 @@ fun MetricCard(
                 color = NexoraText,
                 fontSize = 25.sp,
                 fontWeight = FontWeight.Bold
+            )
+
+            Text(
+                text = detail,
+                color = NexoraMuted,
+                fontSize = 10.sp,
+                lineHeight = 14.sp
             )
         }
     }
