@@ -315,6 +315,18 @@ private fun NexoraApp() {
                         )
                         "Sessions" -> SessionScreen(
                             started, activeName, elapsed, history,
+                            onEnd = {
+                                if (started > 0L) {
+                                    val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(started))
+                                    history.add(0, "${activeName ?: "Game"} • ${duration(elapsed)} • $date")
+                                    while (history.size > 50) history.removeAt(history.lastIndex)
+                                    prefs.edit().putStringSet("history", history.toSet())
+                                        .remove("started").remove("active_name").remove("active_package").apply()
+                                    started = 0L
+                                    activeName = null
+                                    activePackage = null
+                                }
+                            },
                             onClear = {
                                 history.clear()
                                 prefs.edit().remove("history").apply()
@@ -510,33 +522,41 @@ private fun MetricTile(
     title: String, value: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
     tint: Color, modifier: Modifier = Modifier
 ) {
+    var expanded by remember { mutableStateOf(false) }
     val percent = Regex("(\\d{1,3})%").find(value)?.groupValues?.get(1)?.toFloatOrNull()?.div(100f)?.coerceIn(0f, 1f)
-    val progress by animateFloatAsState(percent ?: 0f, tween(500), label = "tile-progress-$title")
+    val progress by animateFloatAsState(percent ?: 0f, tween(650), label = "tile-progress-$title")
+    val detail = when (title) {
+        "MEMORY" -> "Shows Android-reported RAM usage. This is a live reading, not a cleaner or free-memory booster."
+        "BATTERY" -> "Shows battery level, charging state, and battery temperature when Android provides it."
+        "STORAGE" -> "Shows used and total device storage. Free space is calculated from the device storage reading."
+        else -> "Shows Android thermal status severity. It is not a direct CPU or GPU temperature measurement."
+    }
     Card(
-        modifier = modifier.animateContentSize(),
+        modifier = modifier.animateContentSize().clickable { expanded = !expanded },
         shape = RoundedCornerShape(21.dp),
         colors = CardDefaults.cardColors(containerColor = SurfaceA),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (expanded) tint.copy(alpha = 0.65f) else Hairline)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Box(Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(tint.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
                     Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
                 }
-                if (percent != null) Text("${(percent * 100).toInt()}%", color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                if (percent != null) Text("\${(percent * 100).toInt()}%", color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(title, color = SecondaryText, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text(value, color = White, fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(SurfaceC)) {
-                if (percent != null) {
-                    Box(Modifier.fillMaxWidth(progress).height(4.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(tint, Cyan))))
-                }
+                if (percent != null) Box(Modifier.fillMaxWidth(progress).height(4.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(tint, Cyan))))
             }
+            Text(
+                if (expanded) detail else "TAP FOR DETAILS  ↗",
+                color = if (expanded) SecondaryText else tint,
+                fontSize = if (expanded) 9.sp else 8.sp,
+                lineHeight = 13.sp
+            )
         }
     }
 }
@@ -770,14 +790,14 @@ private fun GameCard(
 
 @Composable
 private fun SessionScreen(
-    started: Long, activeName: String?, elapsed: Long, history: List<String>, onClear: () -> Unit
+    started: Long, activeName: String?, elapsed: Long, history: List<String>,
+    onEnd: () -> Unit, onClear: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
         PageIntro("PLAYTIME ARCHIVE", "Your sessions, organized.", "${history.size} SAVED SESSIONS")
         if (started > 0L) {
             SectionHeading("CURRENT SESSION", "LIVE TRACKING")
-            ActiveSessionCard(activeName ?: "Game", elapsed) { }
-            Text("End the active session from the Home dashboard.", color = SecondaryText, fontSize = 10.sp)
+            ActiveSessionCard(activeName ?: "Game", elapsed, onEnd)
         }
         SectionHeading("RECENT ACTIVITY", "LATEST FIRST")
         if (history.isEmpty()) {
