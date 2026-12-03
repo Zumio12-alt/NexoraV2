@@ -10,6 +10,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,8 +23,11 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -110,7 +115,7 @@ private fun NexoraApp() {
     val liveTransition = rememberInfiniteTransition(label = "live-pulse")
     val liveAlpha by liveTransition.animateFloat(initialValue = 0.45f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(950), RepeatMode.Reverse), label = "live-alpha")
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080B12), Color(0xFF111A2B), Color(0xFF080B12))))) {\n    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("N E X O R A", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
@@ -120,7 +125,7 @@ private fun NexoraApp() {
                 Text("● LIVE", Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = Cyan.copy(alpha = liveAlpha), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Text("DEVICE CONTROL CENTER  /  ANDROID", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
+        Text("DEVICE CONTROL CENTER  /  ANDROID", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)\n        HeroPanel(activeName = activeName, started = started, elapsed = elapsed)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("AUTO-REFRESH  •  2 SEC", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
             Text("UPDATED $lastUpdated", color = Muted, fontSize = 9.sp)
@@ -254,10 +259,22 @@ private fun NexoraApp() {
     Text(text, color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
 }
 @Composable private fun Metric(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier.animateContentSize(tween(220)), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text(value, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp, maxLines = 3)
+    val percent = Regex("(\\d{1,3})%").find(value)?.groupValues?.get(1)?.toFloatOrNull()?.div(100f)?.coerceIn(0f, 1f)
+    val animatedProgress by animateFloatAsState(targetValue = percent ?: 0f, animationSpec = tween(650), label = "metric-progress-$title")
+    Card(modifier.animateContentSize(tween(260)), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
+        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(title, color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Box(Modifier.size(6.dp).background(Cyan.copy(alpha = 0.8f), RoundedCornerShape(50)))
+            }
+            Text(value, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp, maxLines = 3, minLines = 2)
+            if (percent != null) {
+                Box(Modifier.fillMaxWidth().height(4.dp).background(Stroke, RoundedCornerShape(50))) {
+                    Box(Modifier.fillMaxWidth(animatedProgress).height(4.dp).background(Brush.horizontalGradient(listOf(Accent, Cyan)), RoundedCornerShape(50)))
+                }
+            } else {
+                Box(Modifier.fillMaxWidth().height(4.dp).background(Brush.horizontalGradient(listOf(Accent.copy(alpha = 0.65f), Cyan.copy(alpha = 0.65f))), RoundedCornerShape(50)))
+            }
         }
     }
 }
