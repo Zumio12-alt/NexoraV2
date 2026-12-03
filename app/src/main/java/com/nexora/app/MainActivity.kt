@@ -257,6 +257,45 @@ private fun NexoraApp() {
     }
 }
 
+}
+
+@Composable private fun HeroPanel(activeName: String?, started: Long, elapsed: Long) {
+    val glow by rememberInfiniteTransition(label = "hero-glow-transition").animateFloat(
+        initialValue = 0.78f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1500), RepeatMode.Reverse),
+        label = "hero-glow"
+    )
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(26.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF17243A)),
+        border = BorderStroke(1.dp, Accent.copy(alpha = 0.35f))
+    ) {
+        Box(
+            Modifier
+                .background(Brush.linearGradient(listOf(Color(0xFF202D4B), Color(0xFF142B3D), Color(0xFF171D35))))
+                .padding(19.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("YOUR DEVICE, IN FOCUS", color = Cyan.copy(alpha = glow), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
+                Text(if (started > 0L) "Gaming session active" else "Ready for your next session", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold, lineHeight = 26.sp)
+                Text(
+                    if (started > 0L) "${activeName ?: "Game"}  •  ${duration(elapsed)}" else "Live device insights and your gaming activity, together.",
+                    color = Color(0xFFB8C6DD),
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.weight(1f).height(4.dp).background(Accent.copy(alpha = 0.85f), RoundedCornerShape(50)))
+                    Box(Modifier.weight(0.55f).height(4.dp).background(Cyan.copy(alpha = 0.7f), RoundedCornerShape(50)))
+                    Box(Modifier.weight(0.3f).height(4.dp).background(Color.White.copy(alpha = 0.25f), RoundedCornerShape(50)))
+                }
+            }
+        }
+    }
+}
+
 @Composable private fun Header(text: String) {
     Text(text, color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
 }
