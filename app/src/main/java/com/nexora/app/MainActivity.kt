@@ -50,6 +50,8 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Stop
@@ -65,6 +67,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -597,54 +603,80 @@ private fun GameLibrary(
     onLaunch: (String) -> Unit,
     onStart: (Pair<String, String>) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
-        PageIntro("YOUR LIBRARY", "Every game, ready when you are.", "${games.size} APPS DETECTED")
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            Button(
-                onClick = onRefresh, modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(13.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)
-            ) {
-                Icon(Icons.Filled.Refresh, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("RESCAN", fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            }
-            OutlinedButton(
-                onClick = onRefresh, modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(13.dp)
-            ) {
-                Icon(Icons.Filled.Star, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("REFRESH LIST", fontSize = 10.sp)
-            }
-        }
-        if (games.isEmpty()) {
-            EmptyState("No games detected", "Install a game that appears in your Android launcher, then rescan.")
-        }
-        games.forEach { game ->
-            val saved = prefs.getStringSet("saved_games", emptySet()) ?: emptySet()
-            val profile = prefs.getString("profile_${game.second}", "Balanced") ?: "Balanced"
-            GameCard(
-                game = game, saved = saved.contains(game.second), profile = profile,
-                activeSession = activeSession,
-                onProfile = {
-                    val next = when (profile) {
-                        "Balanced" -> "Performance"
-                        "Performance" -> "Battery saver"
-                        else -> "Balanced"
-                    }
-                    prefs.edit().putString("profile_${game.second}", next).apply()
-                    onRefresh()
-                },
-                onSave = {
-                    val updated = saved.toMutableSet()
-                    if (updated.contains(game.second)) updated.remove(game.second) else updated.add(game.second)
-                    prefs.edit().putStringSet("saved_games", updated).apply()
-                    onRefresh()
-                },
-                onLaunch = { onLaunch(game.second) },
-                onStart = { onStart(game) }
+    var query by remember { mutableStateOf("") }
+    var favoritesOnly by remember { mutableStateOf(false) }
+    var favorites by remember {
+        mutableStateOf(prefs.getStringSet("saved_games", emptySet())?.toSet() ?: emptySet())
+    }
+    val visibleGames = games
+        .filter { it.first.contains(query, ignoreCase = true) || it.second.contains(query, ignoreCase = true) }
+        .filter { !favoritesOnly || favorites.contains(it.second) }
+        .sortedWith(compareByDescending<Pair<String, String>> { favorites.contains(it.second) }
+            .thenBy { it.first.lowercase(Locale.getDefault()) })
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        PageIntro("GAME VAULT", "Your games. One-tap access.", "\${games.size} GAMES DISCOVERED")
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            placeholder = { Text("Search games or package names", color = SecondaryText, fontSize = 12.sp) },
+            leadingIcon = { Icon(Icons.Filled.Search, null, tint = Cyan) },
+            trailingIcon = {
+                if (query.isNotEmpty()) Icon(
+                    Icons.Filled.Close, contentDescription = "Clear search", tint = SecondaryText,
+                    modifier = Modifier.clickable { query = "" }
+                )
+            },
+            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Cyan, unfocusedBorderColor = Hairline,
+                focusedTextColor = White, unfocusedTextColor = White, cursorColor = Cyan
             )
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = !favoritesOnly, onClick = { favoritesOnly = false }, label = { Text("All games", fontSize = 11.sp) })
+                FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = true }, label = { Text("★ Favorites", fontSize = 11.sp) })
+            }
+            Text("\${visibleGames.size} SHOWN", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
+        Button(
+            onClick = onRefresh, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)
+        ) {
+            Icon(Icons.Filled.Refresh, null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(7.dp))
+            Text("SCAN INSTALLED GAMES", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp)
+        }
+        if (visibleGames.isEmpty()) {
+            EmptyState(
+                if (games.isEmpty()) "Your vault is waiting" else "No matching games",
+                if (games.isEmpty()) "Scan your installed apps. Games recognized by Android will appear here."
+                else "Try another search or switch back to All games."
+            )
+        } else {
+            visibleGames.forEach { game ->
+                val saved = favorites.contains(game.second)
+                val profile = prefs.getString("profile_\${game.second}", "Balanced") ?: "Balanced"
+                GameCard(
+                    game = game, saved = saved, profile = profile, activeSession = activeSession,
+                    onProfile = { selected -> prefs.edit().putString("profile_\${game.second}", selected).apply() },
+                    onSave = {
+                        val updated = favorites.toMutableSet()
+                        if (saved) updated.remove(game.second) else updated.add(game.second)
+                        favorites = updated
+                        prefs.edit().putStringSet("saved_games", updated).apply()
+                    },
+                    onLaunch = { onLaunch(game.second) },
+                    onStart = { onStart(game) }
+                )
+            }
         }
     }
 }
@@ -652,52 +684,85 @@ private fun GameLibrary(
 @Composable
 private fun GameCard(
     game: Pair<String, String>, saved: Boolean, profile: String, activeSession: Boolean,
-    onProfile: () -> Unit, onSave: () -> Unit, onLaunch: () -> Unit, onStart: () -> Unit
+    onProfile: (String) -> Unit, onSave: () -> Unit, onLaunch: () -> Unit, onStart: () -> Unit
 ) {
+    var profileMenu by remember { mutableStateOf(false) }
+    var selectedProfile by remember(game.second, profile) { mutableStateOf(profile) }
+    val profileTint = when (selectedProfile) {
+        "Performance" -> Cyan
+        "Battery saver" -> Green
+        else -> Violet
+    }
     Card(
         modifier = Modifier.fillMaxWidth().animateContentSize(),
-        shape = RoundedCornerShape(21.dp),
+        shape = RoundedCornerShape(23.dp),
         colors = CardDefaults.cardColors(containerColor = SurfaceA),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (saved) Violet.copy(alpha = 0.65f) else Hairline)
     ) {
-        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                Box(
-                    Modifier.size(47.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(Color(0xFF24445A), Color(0xFF39315F)))),
-                    contentAlignment = Alignment.Center
+        Column(Modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().height(5.dp).background(Brush.horizontalGradient(listOf(Cyan, Violet, Color(0xFFFF8FB1)))))
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        Modifier.size(51.dp).clip(RoundedCornerShape(16.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF21465A), Color(0xFF493A72)))),
+                        contentAlignment = Alignment.Center
+                    ) { Icon(Icons.Filled.Gamepad, null, tint = Cyan, modifier = Modifier.size(27.dp)) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(game.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(game.second, color = SecondaryText, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Surface(
+                        color = if (saved) Color(0xFF493A2B) else SurfaceB,
+                        shape = RoundedCornerShape(11.dp), modifier = Modifier.clickable(onClick = onSave)
+                    ) {
+                        Icon(
+                            Icons.Filled.Star, contentDescription = if (saved) "Remove favorite" else "Add favorite",
+                            tint = if (saved) Color(0xFFFFD27A) else SecondaryText,
+                            modifier = Modifier.padding(9.dp).size(18.dp)
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(SurfaceB)
+                        .clickable { profileMenu = true }.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(Icons.Filled.Gamepad, null, tint = Cyan, modifier = Modifier.size(24.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("GAME PROFILE", color = SecondaryText, fontSize = 8.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                        Text(selectedProfile.uppercase(), color = profileTint, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Text("CHANGE  ▾", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
+                        listOf("Balanced", "Performance", "Battery saver").forEach { option ->
+                            DropdownMenuItem(text = { Text(option) }, onClick = {
+                                selectedProfile = option
+                                onProfile(option)
+                                profileMenu = false
+                            })
+                        }
+                    }
                 }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(game.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(game.second, color = SecondaryText, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Button(
+                        onClick = onLaunch, modifier = Modifier.weight(1f).height(46.dp),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)
+                    ) {
+                        Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("PLAY NOW", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    OutlinedButton(
+                        onClick = onStart, enabled = !activeSession,
+                        modifier = Modifier.weight(1f).height(46.dp), shape = RoundedCornerShape(13.dp)
+                    ) { Text(if (activeSession) "SESSION RUNNING" else "TRACK TIME", fontSize = 9.sp, fontWeight = FontWeight.Bold) }
                 }
-                if (saved) Icon(Icons.Filled.Star, null, tint = Color(0xFFFFD27A), modifier = Modifier.size(17.dp))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("PROFILE  /  $profile", color = Violet, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
-                TextButton(onClick = onProfile, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                    Text("CHANGE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = onLaunch, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)
-                ) {
-                    Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("LAUNCH", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                }
-                OutlinedButton(
-                    onClick = onStart, enabled = !activeSession,
-                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(if (activeSession) "SESSION ACTIVE" else "TRACK SESSION", fontSize = 9.sp, maxLines = 1)
-                }
-            }
-            TextButton(onClick = onSave, modifier = Modifier.align(Alignment.End)) {
-                Text(if (saved) "REMOVE FROM FAVORITES" else "ADD TO FAVORITES", color = SecondaryText, fontSize = 8.sp, letterSpacing = 0.6.sp)
+                Text(
+                    "Profile is a saved preference; it does not change device CPU/GPU limits.",
+                    color = SecondaryText, fontSize = 9.sp, lineHeight = 13.sp
+                )
             }
         }
     }
