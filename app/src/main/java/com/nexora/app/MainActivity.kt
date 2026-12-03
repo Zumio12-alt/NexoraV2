@@ -42,6 +42,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Dashboard
@@ -104,16 +106,16 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Night = Color(0xFFF3F0E9)
-private val SurfaceA = Color(0xFFFFFEFB)
-private val SurfaceB = Color(0xFFE9E4DA)
-private val SurfaceC = Color(0xFFD8D1C5)
-private val Cyan = Color(0xFFF05A36)
-private val Violet = Color(0xFF6256B8)
-private val White = Color(0xFF20242A)
-private val SecondaryText = Color(0xFF77756F)
-private val Hairline = Color(0xFFE0DAD0)
-private val Green = Color(0xFF26845F)
+private val Night = Color(0xFF090B0E)
+private val SurfaceA = Color(0xFF14191F)
+private val SurfaceB = Color(0xFF1B2229)
+private val SurfaceC = Color(0xFF303942)
+private val Cyan = Color(0xFFC8F36A)
+private val Violet = Color(0xFF8292FF)
+private val White = Color(0xFFF2F5F0)
+private val SecondaryText = Color(0xFF8D98A2)
+private val Hairline = Color(0xFF29323B)
+private val Green = Color(0xFFA8E36F)
 
 private data class NavPage(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
@@ -211,32 +213,38 @@ private fun NexoraApp() {
     Scaffold(
         containerColor = Night,
         bottomBar = {
-            NavigationBar(
-                containerColor = Color(0xFFFFFEFB),
-                contentColor = White,
-                tonalElevation = 0.dp
+            Row(
+                modifier = Modifier.fillMaxWidth()
+                    .background(Color(0xFF101419))
+                    .border(1.dp, Hairline)
+                    .padding(start = 9.dp, end = 9.dp, top = 9.dp, bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 pages.forEach { item ->
                     val selected = page == item.label
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { page = item.label },
-                        icon = {
-                            Icon(
-                                item.icon,
-                                contentDescription = item.label,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        },
-                        label = {
-                            Text(
-                                item.label,
-                                fontSize = 10.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        },
-                        alwaysShowLabel = true
-                    )
+                    Column(
+                        modifier = Modifier.weight(1f)
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(if (selected) Cyan else Color.Transparent)
+                            .clickable { page = item.label }
+                            .padding(vertical = 9.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            item.icon,
+                            contentDescription = item.label,
+                            tint = if (selected) Night else SecondaryText,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Text(
+                            item.label.uppercase(),
+                            color = if (selected) Night else SecondaryText,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.7.sp
+                        )
+                    }
                 }
             }
         }
@@ -244,19 +252,15 @@ private fun NexoraApp() {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xFFFFFCF5), Night, Color(0xFFEDE7DC))
-                    )
-                )
+                .background(Night)
                 .padding(innerPadding)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(19.dp)
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(22.dp)
             ) {
                 TopBar(lastUpdated)
                 AnimatedContent(
@@ -342,8 +346,8 @@ private fun NexoraApp() {
                     }
                 }
                 Text(
-                    "NEXORA  /  GAMING PERFORMANCE SUITE  /  1.1.0",
-                    color = Color(0xFF999187),
+                    "NEXORA  //  PLAYER SYSTEMS  //  V1.1",
+                    color = Color(0xFF59636D),
                     fontSize = 9.sp,
                     letterSpacing = 1.1.sp,
                     modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 12.dp),
@@ -357,38 +361,29 @@ private fun NexoraApp() {
 @Composable
 private fun TopBar(updated: String) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(
-                modifier = Modifier
-                    .size(43.dp)
-                    .shadow(12.dp, RoundedCornerShape(14.dp), ambientColor = Cyan.copy(alpha = 0.18f))
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Brush.linearGradient(listOf(Cyan, Violet))),
+                Modifier.size(39.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Cyan),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Bolt, contentDescription = null, tint = Night, modifier = Modifier.size(25.dp))
+                Icon(Icons.Filled.Bolt, null, tint = Night, modifier = Modifier.size(25.dp))
             }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("NEXORA", color = White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 2.4.sp)
-                Text("PLAY. TRACK. REPEAT.", color = SecondaryText, fontSize = 8.sp, letterSpacing = 1.35.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text("NEXORA", color = White, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 2.6.sp)
+                Text("PLAYER CONTROL SYSTEM", color = SecondaryText, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.15.sp)
             }
         }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                val pulse by rememberInfiniteTransition(label = "live-pulse").animateFloat(
-                    initialValue = 0.45f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(tween(900)),
-                    label = "live-alpha"
-                )
-                Box(Modifier.size(6.dp).clip(CircleShape).background(Cyan.copy(alpha = pulse)))
-                Text("LIVE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(Cyan))
+                Text("SYSTEM ONLINE", color = Cyan, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
             }
-            Text(updated, color = SecondaryText, fontSize = 10.sp)
+            Text(updated, color = SecondaryText, fontSize = 10.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -399,52 +394,68 @@ private fun DashboardScreen(
     activeName: String?, started: Long, elapsed: Long,
     onGames: () -> Unit, onEnd: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(17.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
         CommandHero(activeName, started, elapsed, onGames)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            SectionHeading("DEVICE PULSE", "A CLEAR LOOK AT YOUR DEVICE")
-            Text("2 SEC", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("LIVE TELEMETRY", color = White, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 0.2.sp)
+                Text("DEVICE STATUS  /  REFRESHES EVERY 2 SECONDS", color = SecondaryText, fontSize = 8.sp, letterSpacing = 0.8.sp)
+            }
+            Text("● LIVE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-            MetricTile("MEMORY", ram, Icons.Filled.Memory, Cyan, Modifier.weight(1f))
-            MetricTile("BATTERY", battery, Icons.Filled.BatteryFull, Violet, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-            MetricTile("STORAGE", storage, Icons.Filled.Storage, Violet, Modifier.weight(1f))
-            MetricTile("THERMAL", thermal, Icons.Filled.Thermostat, Color(0xFFFFB86B), Modifier.weight(1f))
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(19.dp))
+                .background(SurfaceA)
+                .border(1.dp, Hairline, RoundedCornerShape(19.dp))
+        ) {
+            MetricTile("MEMORY", ram, Icons.Filled.Memory, Cyan, Modifier.fillMaxWidth())
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+            MetricTile("BATTERY", battery, Icons.Filled.BatteryFull, Violet, Modifier.fillMaxWidth())
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+            MetricTile("STORAGE", storage, Icons.Filled.Storage, Violet, Modifier.fillMaxWidth())
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+            MetricTile("THERMAL", thermal, Icons.Filled.Thermostat, Color(0xFFFFB45F), Modifier.fillMaxWidth())
         }
         NetworkTile(network)
-        SectionHeading("YOUR PLAY SESSION", "TIME WELL SPENT")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("SESSION CONTROL", color = White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                Text("TRACK YOUR PLAYTIME", color = SecondaryText, fontSize = 8.sp, letterSpacing = 0.9.sp)
+            }
+            Text("02 / TRACK", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        }
         if (started > 0L) {
             ActiveSessionCard(activeName ?: "Game", elapsed, onEnd)
         } else {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = SurfaceA),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Hairline)
+            Row(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(SurfaceA).border(1.dp, Hairline, RoundedCornerShape(18.dp))
+                    .clickable(onClick = onGames).padding(17.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(17.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("NO ACTIVE SESSION", color = White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text("Pick a game to start tracking your play time.", color = SecondaryText, fontSize = 11.sp, lineHeight = 16.sp)
-                    }
-                    Box(
-                        Modifier.size(43.dp).clip(CircleShape).background(Cyan.copy(alpha = 0.13f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, null, tint = Cyan)
-                    }
+                Box(Modifier.size(43.dp).clip(RoundedCornerShape(13.dp)).background(Cyan), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.PlayArrow, null, tint = Night, modifier = Modifier.size(25.dp))
                 }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("NO ACTIVE SESSION", color = White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Choose a game to start tracking.", color = SecondaryText, fontSize = 10.sp)
+                }
+                Icon(Icons.Filled.Gamepad, null, tint = Cyan)
             }
         }
         Text(
-            "Thermal is Android's device severity status. Network reports connection type and validation—not ping. Profiles are saved preferences, not hardware overclocking.",
-            color = SecondaryText, fontSize = 10.sp, lineHeight = 15.sp
+            "Thermal shows Android device severity, not CPU/GPU temperature. Network shows connection validation, not ping. Profiles are saved preferences, not hardware overclocking.",
+            color = SecondaryText, fontSize = 9.sp, lineHeight = 14.sp
         )
     }
 }
@@ -452,58 +463,62 @@ private fun DashboardScreen(
 @Composable
 private fun CommandHero(activeName: String?, started: Long, elapsed: Long, onGames: () -> Unit) {
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(18.dp, RoundedCornerShape(27.dp), ambientColor = Violet.copy(alpha = 0.12f))
-            .clip(RoundedCornerShape(27.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFFFFB18D), Color(0xFFF05A36), Color(0xFFDA432E))
-                )
-            )
-            .border(1.dp, Color(0xFFFFD0B9).copy(alpha = 0.9f), RoundedCornerShape(27.dp))
+        modifier = Modifier.fillMaxWidth().height(246.dp)
+            .clip(RoundedCornerShape(25.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF26352A), Color(0xFF17221D), Color(0xFF11171A))))
+            .border(1.dp, Color(0xFF45583B), RoundedCornerShape(25.dp))
     ) {
-        Canvas(Modifier.matchParentSize()) {
-            val centerX = size.width * 0.88f
-            val centerY = size.height * 0.48f
-            drawCircle(Cyan.copy(alpha = 0.07f), radius = size.minDimension * 0.43f, center = androidx.compose.ui.geometry.Offset(centerX, centerY))
-            drawCircle(Cyan.copy(alpha = 0.16f), radius = size.minDimension * 0.32f, center = androidx.compose.ui.geometry.Offset(centerX, centerY), style = Stroke(width = 1.2.dp.toPx()))
-            drawCircle(Violet.copy(alpha = 0.24f), radius = size.minDimension * 0.22f, center = androidx.compose.ui.geometry.Offset(centerX, centerY), style = Stroke(width = 1.dp.toPx()))
-        }
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(21.dp),
-            verticalArrangement = Arrangement.spacedBy(11.dp)
-        ) {
-            Surface(color = Cyan.copy(alpha = 0.13f), shape = RoundedCornerShape(50)) {
-                Text(
-                    if (started > 0L) "  SESSION IN PROGRESS  " else "  YOUR GAMING HQ  ",
-                    color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.1.sp, modifier = Modifier.padding(vertical = 7.dp, horizontal = 3.dp)
+        Canvas(Modifier.fillMaxSize()) {
+            val cx = size.width * 0.83f
+            val cy = size.height * 0.48f
+            for (i in 0..5) {
+                drawCircle(
+                    color = Cyan.copy(alpha = 0.10f - i * 0.012f),
+                    radius = size.minDimension * (0.19f + i * 0.075f),
+                    center = androidx.compose.ui.geometry.Offset(cx, cy),
+                    style = Stroke(width = 1.dp.toPx())
                 )
             }
-            Text(
-                if (started > 0L) activeName ?: "Gaming session" else "Own your\nplaytime.",
-                color = White, fontSize = 29.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.fillMaxWidth(0.78f)
-            )
-            Text(
-                if (started > 0L) "SESSION ELAPSED  •  ${duration(elapsed)}"
-                else "Your games, device stats and play history. All in one place.",
-                color = Color(0xFFFFF0E8), fontSize = 11.sp, lineHeight = 17.sp,
-                modifier = Modifier.fillMaxWidth(0.78f)
-            )
+            drawLine(Cyan.copy(alpha = 0.23f), androidx.compose.ui.geometry.Offset(size.width * 0.58f, size.height * 0.86f), androidx.compose.ui.geometry.Offset(size.width, size.height * 0.30f), 1.dp.toPx())
+            drawLine(Cyan.copy(alpha = 0.14f), androidx.compose.ui.geometry.Offset(size.width * 0.65f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height * 0.54f), 1.dp.toPx())
+        }
+        Column(
+            modifier = Modifier.fillMaxSize().padding(21.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(Cyan))
+                Text(
+                    if (started > 0L) "SESSION RUNNING" else "NEXORA COMMAND CENTER",
+                    color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.25.sp
+                )
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(0.82f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    if (started > 0L) activeName ?: "IN SESSION" else "PLAY\nWITHOUT\nLOSING TRACK.",
+                    color = White, fontSize = if (started > 0L) 31.sp else 32.sp,
+                    lineHeight = 33.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.7).sp
+                )
+                Text(
+                    if (started > 0L) "ELAPSED  /  ${duration(elapsed)}" else "YOUR DEVICE. YOUR GAMES. YOUR DATA.",
+                    color = Color(0xFFB9C4B5), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp
+                )
+            }
             if (started == 0L) {
-                Button(
-                    onClick = onGames,
-                    shape = RoundedCornerShape(13.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)
+                Row(
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Cyan)
+                        .clickable(onClick = onGames).padding(horizontal = 15.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("EXPLORE GAMES", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
-                    Spacer(Modifier.width(5.dp))
-                    Icon(Icons.Filled.Gamepad, null, modifier = Modifier.size(16.dp))
+                    Text("OPEN GAME VAULT", color = Night, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 0.7.sp)
+                    Icon(Icons.Filled.ArrowForward, null, tint = Night, modifier = Modifier.size(15.dp))
                 }
             } else {
-                Text("TRACKING ACTIVE", color = Green, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("●  TRACKING LIVE", color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
             }
         }
     }
@@ -512,8 +527,8 @@ private fun CommandHero(activeName: String?, started: Long, elapsed: Long, onGam
 @Composable
 private fun SectionHeading(title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(title, color = White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.15.sp)
-        Text(subtitle, color = SecondaryText, fontSize = 9.sp, letterSpacing = 1.sp)
+        Text(title, color = White, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+        Text(subtitle, color = SecondaryText, fontSize = 8.sp, letterSpacing = 0.9.sp)
     }
 }
 
@@ -526,37 +541,33 @@ private fun MetricTile(
     val percent = Regex("(\\d{1,3})%").find(value)?.groupValues?.get(1)?.toFloatOrNull()?.div(100f)?.coerceIn(0f, 1f)
     val progress by animateFloatAsState(percent ?: 0f, tween(650), label = "tile-progress-$title")
     val detail = when (title) {
-        "MEMORY" -> "Shows Android-reported RAM usage. This is a live reading, not a cleaner or free-memory booster."
-        "BATTERY" -> "Shows battery level, charging state, and battery temperature when Android provides it."
-        "STORAGE" -> "Shows used and total device storage. Free space is calculated from the device storage reading."
-        else -> "Shows Android thermal status severity. It is not a direct CPU or GPU temperature measurement."
+        "MEMORY" -> "Android-reported RAM usage. This is a live reading, not a RAM cleaner."
+        "BATTERY" -> "Battery level, charging state, and battery temperature when available."
+        "STORAGE" -> "Used and total device storage from the Android storage reading."
+        else -> "Android thermal severity status, not a direct CPU or GPU temperature."
     }
-    Card(
-        modifier = modifier.animateContentSize().clickable { expanded = !expanded },
-        shape = RoundedCornerShape(21.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceA),
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (expanded) tint.copy(alpha = 0.65f) else Hairline)
+    Row(
+        modifier = modifier.clickable { expanded = !expanded }.padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Box(Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(tint.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
-                    Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
+        Box(Modifier.size(35.dp).clip(RoundedCornerShape(10.dp)).background(tint.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = tint, modifier = Modifier.size(19.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, color = SecondaryText, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+            Text(value, color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (expanded) Text(detail, color = SecondaryText, fontSize = 9.sp, lineHeight = 13.sp)
+        }
+        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            if (percent != null) {
+                Text("${(percent * 100).toInt()}%", color = tint, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                Box(Modifier.width(48.dp).height(4.dp).clip(CircleShape).background(SurfaceC)) {
+                    Box(Modifier.fillMaxWidth(progress).height(4.dp).clip(CircleShape).background(tint))
                 }
-                if (percent != null) Text("${(percent * 100).toInt()}%", color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            } else {
+                Icon(Icons.Filled.ChevronRight, null, tint = if (expanded) tint else SecondaryText, modifier = Modifier.size(18.dp))
             }
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(title, color = SecondaryText, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text(value, color = White, fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            }
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(SurfaceC)) {
-                if (percent != null) Box(Modifier.fillMaxWidth(progress).height(4.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(tint, Cyan))))
-            }
-            Text(
-                if (expanded) detail else "TAP FOR DETAILS  ↗",
-                color = if (expanded) SecondaryText else tint,
-                fontSize = if (expanded) 9.sp else 8.sp,
-                lineHeight = 13.sp
-            )
         }
     }
 }
@@ -564,52 +575,48 @@ private fun MetricTile(
 @Composable
 private fun NetworkTile(value: String) {
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
-            .background(SurfaceA).border(1.dp, Hairline, RoundedCornerShape(19.dp)).padding(15.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
+            .background(SurfaceA).border(1.dp, Hairline, RoundedCornerShape(17.dp)).padding(15.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Box(Modifier.size(39.dp).clip(RoundedCornerShape(13.dp)).background(Cyan.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Wifi, null, tint = Cyan, modifier = Modifier.size(20.dp))
+        Box(Modifier.size(39.dp).clip(RoundedCornerShape(11.dp)).background(Violet.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Wifi, null, tint = Violet, modifier = Modifier.size(20.dp))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("NETWORK LINK", color = SecondaryText, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text(value, color = White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("NETWORK LINK", color = SecondaryText, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+            Text(value, color = White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
-        Box(Modifier.size(7.dp).clip(CircleShape).background(if (value.contains("validated", true)) Green else Color(0xFFFFB86B)))
+        Box(Modifier.size(7.dp).clip(CircleShape).background(if (value.contains("validated", true)) Green else Color(0xFFFFB45F)))
     }
 }
 
 @Composable
 private fun ActiveSessionCard(name: String, elapsed: Long, onEnd: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = SurfaceB),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Cyan.copy(alpha = 0.3f))
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(SurfaceA).border(1.dp, Color(0xFF50643A), RoundedCornerShape(20.dp)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                Box(Modifier.size(37.dp).clip(RoundedCornerShape(12.dp)).background(Cyan.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Filled.Gamepad, null, tint = Cyan)
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(name, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text("SESSION ACTIVE", color = Green, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                }
-                Text("LIVE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Cyan), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Gamepad, null, tint = Night)
             }
-            Text(duration(elapsed), color = White, fontSize = 29.sp, fontWeight = FontWeight.Light, letterSpacing = 0.5.sp)
-            Button(
-                onClick = onEnd,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(13.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFCE1DA), contentColor = Color(0xFFB43D32))
-            ) {
-                Icon(Icons.Filled.Stop, null, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(7.dp))
-                Text("END SESSION", fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(name, color = White, fontSize = 13.sp, fontWeight = FontWeight.Black)
+                Text("SESSION ACTIVE", color = Cyan, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
             }
+            Text("LIVE", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Black)
+        }
+        Text(duration(elapsed), color = White, fontSize = 34.sp, fontWeight = FontWeight.Light, letterSpacing = 1.sp)
+        Button(
+            onClick = onEnd, modifier = Modifier.fillMaxWidth().height(44.dp),
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF442A2B), contentColor = Color(0xFFFFA09A))
+        ) {
+            Icon(Icons.Filled.Stop, null, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(7.dp))
+            Text("END SESSION", fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
         }
     }
 }
@@ -652,7 +659,8 @@ private fun GameLibrary(
             },
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = Cyan, unfocusedBorderColor = Hairline,
-                focusedTextColor = White, unfocusedTextColor = White, cursorColor = Cyan
+                focusedTextColor = White, unfocusedTextColor = White, cursorColor = Cyan,
+                focusedContainerColor = SurfaceA, unfocusedContainerColor = SurfaceA
             )
         )
         Row(
@@ -848,25 +856,25 @@ private fun SettingsScreen(onRefresh: () -> Unit, onClear: () -> Unit) {
 
 @Composable
 private fun PageIntro(title: String, subtitle: String, meta: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.7.sp)
-        Text(subtitle, color = White, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold)
-        Text(meta, color = SecondaryText, fontSize = 9.sp, letterSpacing = 1.1.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        Text(title, color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.8.sp)
+        Text(subtitle, color = White, fontSize = 29.sp, lineHeight = 33.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.5).sp)
+        Text(meta, color = SecondaryText, fontSize = 8.sp, letterSpacing = 1.1.sp)
     }
 }
 
 @Composable
 private fun EmptyState(title: String, message: String) {
     Column(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(21.dp))
-            .background(SurfaceA).border(1.dp, Hairline, RoundedCornerShape(21.dp)).padding(22.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp))
+            .background(SurfaceA).border(1.dp, Hairline, RoundedCornerShape(19.dp)).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Box(Modifier.size(48.dp).clip(CircleShape).background(Violet.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Gamepad, null, tint = Violet, modifier = Modifier.size(23.dp))
+        Box(Modifier.size(49.dp).clip(RoundedCornerShape(14.dp)).background(Cyan), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Gamepad, null, tint = Night, modifier = Modifier.size(25.dp))
         }
-        Text(title, color = White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = White, fontSize = 15.sp, fontWeight = FontWeight.Black)
         Text(message, color = SecondaryText, fontSize = 11.sp, lineHeight = 16.sp, textAlign = TextAlign.Center)
     }
 }
@@ -874,12 +882,12 @@ private fun EmptyState(title: String, message: String) {
 @Composable
 private fun SettingRow(title: String, detail: String) {
     Column(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-            .background(SurfaceA).border(1.dp, Hairline, RoundedCornerShape(18.dp)).padding(16.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp))
+            .background(SurfaceA).border(1.dp, Hairline, RoundedCornerShape(15.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(title, color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-        Text(detail, color = White, fontSize = 12.sp, lineHeight = 18.sp)
+        Text(title, color = Cyan, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+        Text(detail, color = White, fontSize = 11.sp, lineHeight = 17.sp)
     }
 }
 
