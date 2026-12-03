@@ -1,355 +1,248 @@
-
 package com.nexora.app
 
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nexora.app.monitoring.DeviceMonitor
-import com.nexora.app.monitoring.RamInfo
-import com.nexora.app.monitoring.BatteryInfo
-import com.nexora.app.monitoring.StorageInfo
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-private val NexoraBackground = Color(0xFF090D16)
-private val NexoraSurface = Color(0xFF141B2A)
-private val NexoraPrimary = Color(0xFF6C8CFF)
-private val NexoraText = Color(0xFFF2F5FF)
-private val NexoraMuted = Color(0xFF929DB3)
+private val Bg = Color(0xFF090D16)
+private val Panel = Color(0xFF141B2A)
+private val Accent = Color(0xFF7895FF)
+private val Ink = Color(0xFFF2F5FF)
+private val Muted = Color(0xFF929DB3)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setContent {
-            val colors = darkColorScheme(
-                primary = NexoraPrimary,
-                background = NexoraBackground,
-                surface = NexoraSurface,
-                onBackground = NexoraText,
-                onSurface = NexoraText
-            )
+            MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Bg, surface = Panel, onSurface = Ink)) {
+                NexoraApp()
+            }
+        }
+    }
+}
 
-            MaterialTheme(colorScheme = colors) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = NexoraBackground
-                ) {
-                    NexoraDashboard()
+@Composable
+private fun NexoraApp() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("nexora", Context.MODE_PRIVATE) }
+    val monitor = remember { DeviceMonitor(context) }
+    var page by remember { mutableStateOf("Home") }
+    var ram by remember { mutableStateOf("Reading…") }
+    var battery by remember { mutableStateOf("Reading…") }
+    var storage by remember { mutableStateOf("Reading…") }
+    var thermal by remember { mutableStateOf("Reading…") }
+    var network by remember { mutableStateOf("Checking…") }
+    var games by remember { mutableStateOf(discoverGames(context, prefs)) }
+    var activeName by remember { mutableStateOf(prefs.getString("active_name", null)) }
+    var activePackage by remember { mutableStateOf(prefs.getString("active_package", null)) }
+    var started by remember { mutableLongStateOf(prefs.getLong("started", 0L)) }
+    var elapsed by remember { mutableLongStateOf(0L) }
+    val history = remember { mutableStateListOf<String>().apply {
+        addAll(prefs.getStringSet("history", emptySet())?.toList()?.sortedDescending() ?: emptyList())
+    } }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val r = monitor.getRamInfo()
+            ram = "${r.usagePercent}% • ${r.usedRamMb}/${r.totalRamMb} MB"
+            val b = monitor.getBatteryInfo()
+            battery = if (b == null) "Unavailable" else "${b.levelPercent}% • ${b.chargingStatus} • ${b.healthStatus}" +
+                if (b.temperatureCelsius >= 0) " • ${b.temperatureCelsius}°C" else ""
+            val s = monitor.getStorageInfo()
+            storage = "${s.usagePercent}% • " + String.format(Locale.US, "%.1f/%.1f GB", s.usedStorageGb, s.totalStorageGb)
+            thermal = monitor.getThermalInfo().status
+            network = networkStatus(context)
+            delay(5000)
+        }
+    }
+    LaunchedEffect(started) {
+        while (started > 0L) {
+            elapsed = ((System.currentTimeMillis() - started) / 1000L).coerceAtLeast(0L)
+            delay(1000)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("NEXORA", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
+        Text("Gaming Performance Suite", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Device insights • Game library • Session tracker", color = Muted, fontSize = 11.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf("Home", "Games", "Sessions", "Settings").forEach { tab ->
+                TextButton(onClick = { page = tab }) { Text(tab, color = if (page == tab) Accent else Muted, fontSize = 11.sp) }
+            }
+        }
+        when (page) {
+            "Home" -> {
+                Header("DEVICE OVERVIEW")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Metric("RAM", ram, Modifier.weight(1f))
+                    Metric("BATTERY", battery, Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Metric("STORAGE", storage, Modifier.weight(1f))
+                    Metric("THERMAL", thermal, Modifier.weight(1f))
+                }
+                Info("NETWORK", network)
+                Header("GAMING SESSION")
+                if (started > 0L) {
+                    Info("ACTIVE • ${activeName ?: "Game"}", duration(elapsed))
+                    Button(onClick = {
+                        val date = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(started))
+                        history.add(0, "${activeName ?: "Game"} • ${duration(elapsed)} • $date")
+                        while (history.size > 50) history.removeAt(history.lastIndex)
+                        prefs.edit().putStringSet("history", history.toSet()).remove("started").remove("active_name").remove("active_package").apply()
+                        started = 0L
+                        activeName = null
+                        activePackage = null
+                    }, modifier = Modifier.fillMaxWidth()) { Text("End session") }
+                } else {
+                    Info("NO ACTIVE SESSION", "Choose a game and start a tracked session in Games.")
+                    Button(onClick = { page = "Games" }, modifier = Modifier.fillMaxWidth()) { Text("Open game library") }
+                }
+                Text("Thermal is Android's severity status, not CPU/GPU temperature. Network shows connection validation, not ping.", color = Muted, fontSize = 10.sp)
+            }
+            "Games" -> {
+                Header("GAME LIBRARY")
+                Text("${games.size} game apps found. Save additional launcher apps to include them.", color = Muted, fontSize = 12.sp)
+                OutlinedButton(onClick = { games = discoverGames(context, prefs) }, modifier = Modifier.fillMaxWidth()) { Text("Rescan installed apps") }
+                if (games.isEmpty()) Info("NO GAMES FOUND", "Install a game or save a launcher app from this list after it appears as a detected game.")
+                games.forEach { game ->
+                    val saved = prefs.getStringSet("saved_games", emptySet()) ?: emptySet()
+                    val profile = prefs.getString("profile_" + game.second, "Balanced") ?: "Balanced"
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(game.first, color = Ink, fontWeight = FontWeight.SemiBold)
+                            Text(game.second, color = Muted, fontSize = 9.sp)
+                            Text("Saved profile: $profile", color = Muted, fontSize = 11.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(onClick = {
+                                    val next = when (profile) { "Balanced" -> "Performance"; "Performance" -> "Battery saver"; else -> "Balanced" }
+                                    prefs.edit().putString("profile_" + game.second, next).apply()
+                                    games = discoverGames(context, prefs)
+                                }, modifier = Modifier.weight(1f)) { Text("Change profile", fontSize = 10.sp) }
+                                Button(onClick = {
+                                    context.packageManager.getLaunchIntentForPackage(game.second)?.let {
+                                        it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                        context.startActivity(it)
+                                    }
+                                }, modifier = Modifier.weight(1f)) { Text("Launch") }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                TextButton(onClick = {
+                                    val updated = saved.toMutableSet()
+                                    if (updated.contains(game.second)) updated.remove(game.second) else updated.add(game.second)
+                                    prefs.edit().putStringSet("saved_games", updated).apply()
+                                    games = discoverGames(context, prefs)
+                                }) { Text(if (saved.contains(game.second)) "★ Saved" else "☆ Save", color = Accent) }
+                                TextButton(onClick = {
+                                    if (started == 0L) {
+                                        activeName = game.first
+                                        activePackage = game.second
+                                        started = System.currentTimeMillis()
+                                        prefs.edit().putString("active_name", activeName).putString("active_package", activePackage).putLong("started", started).apply()
+                                        page = "Home"
+                                    }
+                                }, enabled = started == 0L) { Text("Start session", color = Accent) }
+                            }
+                        }
+                    }
                 }
             }
+            "Sessions" -> {
+                Header("SESSION HISTORY")
+                if (started > 0L) Info("IN PROGRESS • ${activeName ?: "Game"}", duration(elapsed))
+                if (history.isEmpty()) Info("NO HISTORY", "Completed gaming sessions appear here.")
+                history.forEach { Info("COMPLETED SESSION", it) }
+                if (history.isNotEmpty()) OutlinedButton(onClick = {
+                    history.clear()
+                    prefs.edit().remove("history").apply()
+                }, modifier = Modifier.fillMaxWidth()) { Text("Clear history") }
+            }
+            else -> {
+                Header("SETTINGS")
+                Info("LOCAL DATA", "Profiles, saved games, active session, and history are stored on this device.")
+                Info("PROFILES", "Balanced, Performance, and Battery saver are saved preferences only. They do not alter Android CPU/GPU limits.")
+                Info("METRICS", "Values use public Android APIs. NEXORA does not fabricate FPS, ping, or RAM-cleaning results.")
+                OutlinedButton(onClick = { games = discoverGames(context, prefs) }, modifier = Modifier.fillMaxWidth()) { Text("Refresh game library") }
+                OutlinedButton(onClick = {
+                    history.clear()
+                    prefs.edit().remove("history").apply()
+                }, modifier = Modifier.fillMaxWidth()) { Text("Clear session history") }
+            }
         }
+        Spacer(Modifier.height(8.dp))
+        Text("NEXORA • VERSION 1.1.0", color = Muted, fontSize = 10.sp)
     }
 }
 
-@Composable
-fun NexoraDashboard() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-
-    val deviceMonitor = remember(context) {
-        DeviceMonitor(context)
-    }
-
-    var ramInfo by remember {
-        mutableStateOf<RamInfo?>(null)
-    }
-
-    var batteryInfo by remember {
-        mutableStateOf<BatteryInfo?>(null)
-    }
-
-    var storageInfo by remember {
-        mutableStateOf<StorageInfo?>(null)
-    }
-
-    DisposableEffect(lifecycleOwner, deviceMonitor) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                ramInfo = deviceMonitor.getRamInfo()
-                batteryInfo = deviceMonitor.getBatteryInfo()
-                storageInfo = deviceMonitor.getStorageInfo()
-            }
+@Composable private fun Header(text: String) {
+    Text(text, color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+}
+@Composable private fun Metric(title: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(title, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
-
-        lifecycleOwner.lifecycle.addObserver(observer)
-
-        ramInfo = deviceMonitor.getRamInfo()
-        batteryInfo = deviceMonitor.getBatteryInfo()
-        storageInfo = deviceMonitor.getStorageInfo()
-
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    val ramValue = ramInfo?.let {
-        "${it.usagePercent}%"
-    } ?: "—"
-
-    val ramDetails = ramInfo?.let {
-        "${it.usedRamMb} MB used / ${it.totalRamMb} MB total"
-    } ?: "Reading memory information..."
-
-    val batteryValue = batteryInfo?.let {
-        if (it.levelPercent >= 0) "${it.levelPercent}%" else "—"
-    } ?: "—"
-
-    val batteryDetails = batteryInfo?.let {
-        val temperature = if (it.temperatureCelsius >= 0f) {
-            "${it.temperatureCelsius}°C"
-        } else {
-            "Temperature unavailable"
-        }
-
-        "${it.chargingStatus} • $temperature"
-    } ?: "Reading battery information..."
-
-    val storageValue = storageInfo?.let {
-        "${it.usagePercent}%"
-    } ?: "—"
-
-    val storageDetails = storageInfo?.let {
-        String.format(
-            java.util.Locale.US,
-            "%.1f GB used / %.1f GB total",
-            it.usedStorageGb,
-            it.totalStorageGb
-        )
-    } ?: "Reading storage information..."
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(NexoraBackground)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        Column {
-            Text(
-                text = "NEXORA",
-                color = NexoraPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 4.sp
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = "Gaming Dashboard",
-                color = NexoraText,
-                fontSize = 27.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                text = "Your gaming environment, in one place.",
-                color = NexoraMuted,
-                fontSize = 13.sp
-            )
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = NexoraSurface
-            )
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "DEVICE STATUS",
-                    color = NexoraPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp
-                )
-
-                Text(
-                    text = "Ready to play?",
-                    color = NexoraText,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    text = "Live RAM, battery, and storage information is now available.",
-                    color = NexoraMuted,
-                    fontSize = 14.sp,
-                    lineHeight = 21.sp
-                )
-            }
-        }
-
-        Text(
-            text = "PERFORMANCE OVERVIEW",
-            color = NexoraText,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            MetricCard(
-                title = "RAM",
-                value = ramValue,
-                detail = ramDetails,
-                modifier = Modifier.weight(1f)
-            )
-
-            MetricCard(
-                title = "BATTERY",
-                value = batteryValue,
-                detail = batteryDetails,
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            MetricCard(
-                title = "STORAGE",
-                value = storageValue,
-                detail = storageDetails,
-                modifier = Modifier.weight(1f)
-            )
-
-            MetricCard(
-                title = "THERMAL",
-                value = "—",
-                detail = "Not connected yet",
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = "GAME LIBRARY",
-            color = NexoraText,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp
-        )
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = NexoraSurface
-            )
-        ) {
-            Column(
-                modifier = Modifier.padding(18.dp)
-            ) {
-                Text(
-                    text = "Your games will appear here",
-                    color = NexoraText,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Text(
-                    text = "Game discovery and launcher features are coming in a later stage.",
-                    color = NexoraMuted,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        Text(
-            text = "NEXORA • VERSION 1.0.0",
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            color = NexoraMuted,
-            fontSize = 11.sp,
-            letterSpacing = 1.sp
-        )
     }
 }
-
-@Composable
-fun MetricCard(
-    title: String,
-    value: String,
-    detail: String,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = NexoraSurface
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = title,
-                color = NexoraMuted,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                text = value,
-                color = NexoraText,
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                text = detail,
-                color = NexoraMuted,
-                fontSize = 10.sp,
-                lineHeight = 14.sp
-            )
+@Composable private fun Info(title: String, value: String) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text(value, color = Muted, fontSize = 12.sp)
         }
     }
+}
+private fun discoverGames(context: Context, prefs: android.content.SharedPreferences): List<Pair<String, String>> {
+    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    val saved = prefs.getStringSet("saved_games", emptySet()) ?: emptySet()
+    return context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL).mapNotNull { item ->
+        val app = item.activityInfo?.applicationInfo ?: return@mapNotNull null
+        val pkg = app.packageName
+        if (pkg == context.packageName) return@mapNotNull null
+        if (app.category != ApplicationInfo.CATEGORY_GAME && !saved.contains(pkg)) return@mapNotNull null
+        (item.loadLabel(context.packageManager).toString()) to pkg
+    }.distinctBy { it.second }.sortedBy { it.first.lowercase(Locale.getDefault()) }
+}
+private fun networkStatus(context: Context): String {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val net = cm.activeNetwork ?: return "Offline • no active network"
+    val caps = cm.getNetworkCapabilities(net) ?: return "Connected • details unavailable"
+    val type = when {
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "Wi-Fi"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "Mobile data"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "Ethernet"
+        else -> "Other network"
+    }
+    return "$type • " + if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) "Internet validated" else "Internet not validated"
+}
+private fun duration(seconds: Long): String {
+    val h = seconds / 3600
+    val m = (seconds % 3600) / 60
+    val s = seconds % 60
+    return if (h > 0) String.format(Locale.US, "%dh %02dm %02ds", h, m, s) else String.format(Locale.US, "%dm %02ds", m, s)
 }
