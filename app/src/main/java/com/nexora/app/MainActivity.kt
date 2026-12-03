@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nexora.app.monitoring.DeviceMonitor
 import com.nexora.app.monitoring.RamInfo
 import com.nexora.app.monitoring.BatteryInfo
+import com.nexora.app.monitoring.StorageInfo
 
 private val NexoraBackground = Color(0xFF090D16)
 private val NexoraSurface = Color(0xFF141B2A)
@@ -87,11 +88,16 @@ fun NexoraDashboard() {
         mutableStateOf<BatteryInfo?>(null)
     }
 
+    var storageInfo by remember {
+        mutableStateOf<StorageInfo?>(null)
+    }
+
     DisposableEffect(lifecycleOwner, deviceMonitor) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 ramInfo = deviceMonitor.getRamInfo()
                 batteryInfo = deviceMonitor.getBatteryInfo()
+                storageInfo = deviceMonitor.getStorageInfo()
             }
         }
 
@@ -99,6 +105,7 @@ fun NexoraDashboard() {
 
         ramInfo = deviceMonitor.getRamInfo()
         batteryInfo = deviceMonitor.getBatteryInfo()
+        storageInfo = deviceMonitor.getStorageInfo()
 
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
@@ -126,6 +133,19 @@ fun NexoraDashboard() {
 
         "${it.chargingStatus} • $temperature"
     } ?: "Reading battery information..."
+
+    val storageValue = storageInfo?.let {
+        "${it.usagePercent}%"
+    } ?: "—"
+
+    val storageDetails = storageInfo?.let {
+        String.format(
+            java.util.Locale.US,
+            "%.1f GB used / %.1f GB total",
+            it.usedStorageGb,
+            it.totalStorageGb
+        )
+    } ?: "Reading storage information..."
 
     Column(
         modifier = Modifier
@@ -186,7 +206,7 @@ fun NexoraDashboard() {
                 )
 
                 Text(
-                    text = "Live RAM and battery information is now available.",
+                    text = "Live RAM, battery, and storage information is now available.",
                     color = NexoraMuted,
                     fontSize = 14.sp,
                     lineHeight = 21.sp
@@ -227,8 +247,8 @@ fun NexoraDashboard() {
         ) {
             MetricCard(
                 title = "STORAGE",
-                value = "—",
-                detail = "Not connected yet",
+                value = storageValue,
+                detail = storageDetails,
                 modifier = Modifier.weight(1f)
             )
 
