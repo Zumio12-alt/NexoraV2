@@ -37,6 +37,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nexora.app.monitoring.DeviceMonitor
 import com.nexora.app.monitoring.RamInfo
+import com.nexora.app.monitoring.BatteryInfo
 
 private val NexoraBackground = Color(0xFF090D16)
 private val NexoraSurface = Color(0xFF141B2A)
@@ -82,16 +83,22 @@ fun NexoraDashboard() {
         mutableStateOf<RamInfo?>(null)
     }
 
+    var batteryInfo by remember {
+        mutableStateOf<BatteryInfo?>(null)
+    }
+
     DisposableEffect(lifecycleOwner, deviceMonitor) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 ramInfo = deviceMonitor.getRamInfo()
+                batteryInfo = deviceMonitor.getBatteryInfo()
             }
         }
 
         lifecycleOwner.lifecycle.addObserver(observer)
 
         ramInfo = deviceMonitor.getRamInfo()
+        batteryInfo = deviceMonitor.getBatteryInfo()
 
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
@@ -105,6 +112,20 @@ fun NexoraDashboard() {
     val ramDetails = ramInfo?.let {
         "${it.usedRamMb} MB used / ${it.totalRamMb} MB total"
     } ?: "Reading memory information..."
+
+    val batteryValue = batteryInfo?.let {
+        if (it.levelPercent >= 0) "${it.levelPercent}%" else "—"
+    } ?: "—"
+
+    val batteryDetails = batteryInfo?.let {
+        val temperature = if (it.temperatureCelsius >= 0f) {
+            "${it.temperatureCelsius}°C"
+        } else {
+            "Temperature unavailable"
+        }
+
+        "${it.chargingStatus} • $temperature"
+    } ?: "Reading battery information..."
 
     Column(
         modifier = Modifier
@@ -165,7 +186,7 @@ fun NexoraDashboard() {
                 )
 
                 Text(
-                    text = "Live system memory information is now available.",
+                    text = "Live RAM and battery information is now available.",
                     color = NexoraMuted,
                     fontSize = 14.sp,
                     lineHeight = 21.sp
@@ -194,8 +215,8 @@ fun NexoraDashboard() {
 
             MetricCard(
                 title = "BATTERY",
-                value = "—",
-                detail = "Not connected yet",
+                value = batteryValue,
+                detail = batteryDetails,
                 modifier = Modifier.weight(1f)
             )
         }
