@@ -115,7 +115,8 @@ private fun NexoraApp() {
     val liveTransition = rememberInfiniteTransition(label = "live-pulse")
     val liveAlpha by liveTransition.animateFloat(initialValue = 0.45f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(950), RepeatMode.Reverse), label = "live-alpha")
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080B12), Color(0xFF111A2B), Color(0xFF080B12))))) {\n    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF080B12), Color(0xFF111A2B), Color(0xFF080B12))))) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("N E X O R A", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
@@ -125,7 +126,8 @@ private fun NexoraApp() {
                 Text("● LIVE", Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = Cyan.copy(alpha = liveAlpha), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
-        Text("DEVICE CONTROL CENTER  /  ANDROID", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)\n        HeroPanel(activeName = activeName, started = started, elapsed = elapsed)
+        Text("DEVICE CONTROL CENTER  /  ANDROID", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
+        HeroPanel(activeName = activeName, started = started, elapsed = elapsed)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("AUTO-REFRESH  •  2 SEC", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
             Text("UPDATED $lastUpdated", color = Muted, fontSize = 9.sp)
