@@ -9,6 +9,7 @@ import android.net.NetworkCapabilities
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,18 +28,21 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Bg = Color(0xFF090D16)
-private val Panel = Color(0xFF141B2A)
-private val Accent = Color(0xFF7895FF)
-private val Ink = Color(0xFFF2F5FF)
-private val Muted = Color(0xFF929DB3)
+private val Bg = Color(0xFF080B12)
+private val Panel = Color(0xFF111827)
+private val PanelRaised = Color(0xFF182235)
+private val Accent = Color(0xFF9B8CFF)
+private val Cyan = Color(0xFF42D9E8)
+private val Ink = Color(0xFFF4F6FF)
+private val Muted = Color(0xFF98A4B8)
+private val Stroke = Color(0xFF263249)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Bg, surface = Panel, onSurface = Ink)) {
-                NexoraApp()
+            MaterialTheme(colorScheme = darkColorScheme(primary = Accent, secondary = Cyan, background = Bg, surface = Panel, onSurface = Ink)) {
+                Surface(Modifier.fillMaxSize(), color = Bg) { NexoraApp() }
             }
         }
     }
@@ -85,13 +89,25 @@ private fun NexoraApp() {
         }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("NEXORA", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp)
-        Text("Gaming Performance Suite", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("Device insights • Game library • Session tracker", color = Muted, fontSize = 11.sp)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            listOf("Home", "Games", "Sessions", "Settings").forEach { tab ->
-                TextButton(onClick = { page = tab }) { Text(tab, color = if (page == tab) Accent else Muted, fontSize = 11.sp) }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("N E X O R A", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
+                Text("Gaming Performance Suite", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            }
+            Surface(shape = RoundedCornerShape(50), color = PanelRaised, border = BorderStroke(1.dp, Stroke)) {
+                Text("● LIVE", Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Text("DEVICE CONTROL CENTER  /  ANDROID", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel, border = BorderStroke(1.dp, Stroke)) {
+            Row(Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                listOf("Home", "Games", "Sessions", "Settings").forEach { tab ->
+                    val selected = page == tab
+                    Surface(Modifier.weight(1f), onClick = { page = tab }, shape = RoundedCornerShape(13.dp), color = if (selected) Accent.copy(alpha = 0.19f) else Color.Transparent) {
+                        Text(tab, Modifier.padding(vertical = 11.dp), color = if (selected) Ink else Muted, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
+                }
             }
         }
         when (page) {
@@ -132,7 +148,7 @@ private fun NexoraApp() {
                 games.forEach { game ->
                     val saved = prefs.getStringSet("saved_games", emptySet()) ?: emptySet()
                     val profile = prefs.getString("profile_" + game.second, "Balanced") ?: "Balanced"
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp)) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp), border = BorderStroke(1.dp, Stroke)) {
                         Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text(game.first, color = Ink, fontWeight = FontWeight.SemiBold)
                             Text(game.second, color = Muted, fontSize = 9.sp)
@@ -199,18 +215,18 @@ private fun NexoraApp() {
 }
 
 @Composable private fun Header(text: String) {
-    Text(text, color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+    Text(text, color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
 }
 @Composable private fun Metric(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+    Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(title, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-            Text(value, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(title, color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(value, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
 @Composable private fun Info(title: String, value: String) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Panel)) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             Text(value, color = Muted, fontSize = 12.sp)
