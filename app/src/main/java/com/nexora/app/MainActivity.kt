@@ -542,7 +542,7 @@ private fun MetricTile(
                 Box(Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(tint.copy(alpha = 0.13f)), contentAlignment = Alignment.Center) {
                     Icon(icon, null, tint = tint, modifier = Modifier.size(17.dp))
                 }
-                if (percent != null) Text("\${(percent * 100).toInt()}%", color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                if (percent != null) Text("${(percent * 100).toInt()}%", color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(title, color = SecondaryText, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
@@ -635,7 +635,7 @@ private fun GameLibrary(
             .thenBy { it.first.lowercase(Locale.getDefault()) })
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        PageIntro("YOUR GAME SHELF", "Pick a game and get in.", "\${games.size} GAMES DISCOVERED")
+        PageIntro("YOUR GAME SHELF", "Pick a game and get in.", "${games.size} GAMES DISCOVERED")
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -664,7 +664,7 @@ private fun GameLibrary(
                 FilterChip(selected = !favoritesOnly, onClick = { favoritesOnly = false }, label = { Text("All games", fontSize = 11.sp) })
                 FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = true }, label = { Text("★ Favorites", fontSize = 11.sp) })
             }
-            Text("\${visibleGames.size} SHOWN", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("${visibleGames.size} SHOWN", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold)
         }
         Button(
             onClick = onRefresh, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
@@ -683,10 +683,10 @@ private fun GameLibrary(
         } else {
             visibleGames.forEach { game ->
                 val saved = favorites.contains(game.second)
-                val profile = prefs.getString("profile_\${game.second}", "Balanced") ?: "Balanced"
+                val profile = prefs.getString("profile_${game.second}", "Balanced") ?: "Balanced"
                 GameCard(
                     game = game, saved = saved, profile = profile, activeSession = activeSession,
-                    onProfile = { selected -> prefs.edit().putString("profile_\${game.second}", selected).apply() },
+                    onProfile = { selected -> prefs.edit().putString("profile_${game.second}", selected).apply() },
                     onSave = {
                         val updated = favorites.toMutableSet()
                         if (saved) updated.remove(game.second) else updated.add(game.second)
