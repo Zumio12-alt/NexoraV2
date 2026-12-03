@@ -104,16 +104,16 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Night = Color(0xFF070B14)
-private val SurfaceA = Color(0xFF101827)
-private val SurfaceB = Color(0xFF172338)
-private val SurfaceC = Color(0xFF202E45)
-private val Cyan = Color(0xFF55E6F2)
-private val Violet = Color(0xFF9B8CFF)
-private val White = Color(0xFFF4F7FF)
-private val SecondaryText = Color(0xFF9AAAC1)
-private val Hairline = Color(0xFF293850)
-private val Green = Color(0xFF7CE6B1)
+private val Night = Color(0xFFF3F0E9)
+private val SurfaceA = Color(0xFFFFFEFB)
+private val SurfaceB = Color(0xFFE9E4DA)
+private val SurfaceC = Color(0xFFD8D1C5)
+private val Cyan = Color(0xFFF05A36)
+private val Violet = Color(0xFF6256B8)
+private val White = Color(0xFF20242A)
+private val SecondaryText = Color(0xFF77756F)
+private val Hairline = Color(0xFFE0DAD0)
+private val Green = Color(0xFF26845F)
 
 private data class NavPage(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
@@ -212,7 +212,7 @@ private fun NexoraApp() {
         containerColor = Night,
         bottomBar = {
             NavigationBar(
-                containerColor = Color(0xFF0B1220),
+                containerColor = Color(0xFFFFFEFB),
                 contentColor = White,
                 tonalElevation = 0.dp
             ) {
@@ -246,7 +246,7 @@ private fun NexoraApp() {
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0B1424), Night, Color(0xFF080D17))
+                        listOf(Color(0xFFFFFCF5), Night, Color(0xFFEDE7DC))
                     )
                 )
                 .padding(innerPadding)
@@ -343,7 +343,7 @@ private fun NexoraApp() {
                 }
                 Text(
                     "NEXORA  /  GAMING PERFORMANCE SUITE  /  1.1.0",
-                    color = Color(0xFF64758E),
+                    color = Color(0xFF999187),
                     fontSize = 9.sp,
                     letterSpacing = 1.1.sp,
                     modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 12.dp),
@@ -374,7 +374,7 @@ private fun TopBar(updated: String) {
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("NEXORA", color = White, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 2.4.sp)
-                Text("GAMING COMMAND CENTER", color = SecondaryText, fontSize = 8.sp, letterSpacing = 1.35.sp)
+                Text("PLAY. TRACK. REPEAT.", color = SecondaryText, fontSize = 8.sp, letterSpacing = 1.35.sp)
             }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -402,7 +402,7 @@ private fun DashboardScreen(
     Column(verticalArrangement = Arrangement.spacedBy(17.dp)) {
         CommandHero(activeName, started, elapsed, onGames)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            SectionHeading("DEVICE TELEMETRY", "LIVE SYSTEM READOUT")
+            SectionHeading("DEVICE PULSE", "A CLEAR LOOK AT YOUR DEVICE")
             Text("2 SEC", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -414,7 +414,7 @@ private fun DashboardScreen(
             MetricTile("THERMAL", thermal, Icons.Filled.Thermostat, Color(0xFFFFB86B), Modifier.weight(1f))
         }
         NetworkTile(network)
-        SectionHeading("SESSION CONTROL", "PLAY TIME TRACKER")
+        SectionHeading("YOUR PLAY SESSION", "TIME WELL SPENT")
         if (started > 0L) {
             ActiveSessionCard(activeName ?: "Game", elapsed, onEnd)
         } else {
@@ -458,10 +458,10 @@ private fun CommandHero(activeName: String?, started: Long, elapsed: Long, onGam
             .clip(RoundedCornerShape(27.dp))
             .background(
                 Brush.linearGradient(
-                    listOf(Color(0xFF24365A), Color(0xFF152E43), Color(0xFF171D39))
+                    listOf(Color(0xFFFFB18D), Color(0xFFF05A36), Color(0xFFDA432E))
                 )
             )
-            .border(1.dp, Color(0xFF53638B).copy(alpha = 0.55f), RoundedCornerShape(27.dp))
+            .border(1.dp, Color(0xFFFFD0B9).copy(alpha = 0.9f), RoundedCornerShape(27.dp))
     ) {
         Canvas(Modifier.matchParentSize()) {
             val centerX = size.width * 0.88f
@@ -488,8 +488,8 @@ private fun CommandHero(activeName: String?, started: Long, elapsed: Long, onGam
             )
             Text(
                 if (started > 0L) "SESSION ELAPSED  •  ${duration(elapsed)}"
-                else "Your device stats. Your game library. One command center.",
-                color = Color(0xFFC2D1E7), fontSize = 11.sp, lineHeight = 17.sp,
+                else "Your games, device stats and play history. All in one place.",
+                color = Color(0xFFFFF0E8), fontSize = 11.sp, lineHeight = 17.sp,
                 modifier = Modifier.fillMaxWidth(0.78f)
             )
             if (started == 0L) {
@@ -604,7 +604,7 @@ private fun ActiveSessionCard(name: String, elapsed: Long, onEnd: () -> Unit) {
                 onClick = onEnd,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(13.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A2636), contentColor = Color(0xFFFFA6B7))
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFCE1DA), contentColor = Color(0xFFB43D32))
             ) {
                 Icon(Icons.Filled.Stop, null, modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(7.dp))
@@ -635,7 +635,7 @@ private fun GameLibrary(
             .thenBy { it.first.lowercase(Locale.getDefault()) })
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        PageIntro("GAME VAULT", "Your games. One-tap access.", "\${games.size} GAMES DISCOVERED")
+        PageIntro("YOUR GAME SHELF", "Pick a game and get in.", "\${games.size} GAMES DISCOVERED")
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
@@ -725,7 +725,7 @@ private fun GameCard(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(
                         Modifier.size(51.dp).clip(RoundedCornerShape(16.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF21465A), Color(0xFF493A72)))),
+                            .background(Brush.linearGradient(listOf(Color(0xFFFFC29E), Color(0xFF6256B8)))),
                         contentAlignment = Alignment.Center
                     ) { Icon(Icons.Filled.Gamepad, null, tint = Cyan, modifier = Modifier.size(27.dp)) }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -733,12 +733,12 @@ private fun GameCard(
                         Text(game.second, color = SecondaryText, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Surface(
-                        color = if (saved) Color(0xFF493A2B) else SurfaceB,
+                        color = if (saved) Color(0xFFFFE1B8) else SurfaceB,
                         shape = RoundedCornerShape(11.dp), modifier = Modifier.clickable(onClick = onSave)
                     ) {
                         Icon(
                             Icons.Filled.Star, contentDescription = if (saved) "Remove favorite" else "Add favorite",
-                            tint = if (saved) Color(0xFFFFD27A) else SecondaryText,
+                            tint = if (saved) Color(0xFFB87518) else SecondaryText,
                             modifier = Modifier.padding(9.dp).size(18.dp)
                         )
                     }
