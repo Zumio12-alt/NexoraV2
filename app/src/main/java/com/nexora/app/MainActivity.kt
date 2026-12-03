@@ -9,6 +9,19 @@ import android.net.NetworkCapabilities
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -94,6 +107,9 @@ private fun NexoraApp() {
         }
     }
 
+    val liveTransition = rememberInfiniteTransition(label = "live-pulse")
+    val liveAlpha by liveTransition.animateFloat(initialValue = 0.45f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(950), RepeatMode.Reverse), label = "live-alpha")
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -101,7 +117,7 @@ private fun NexoraApp() {
                 Text("Gaming Performance Suite", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 24.sp)
             }
             Surface(shape = RoundedCornerShape(50), color = PanelRaised, border = BorderStroke(1.dp, Stroke)) {
-                Text("● LIVE", Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("● LIVE", Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = Cyan.copy(alpha = liveAlpha), fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
         Text("DEVICE CONTROL CENTER  /  ANDROID", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
@@ -113,13 +129,23 @@ private fun NexoraApp() {
             Row(Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 listOf("Home", "Games", "Sessions", "Settings").forEach { tab ->
                     val selected = page == tab
-                    Surface(onClick = { page = tab }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), color = if (selected) Accent.copy(alpha = 0.19f) else Color.Transparent) {
-                        Text(tab, Modifier.padding(vertical = 11.dp), color = if (selected) Ink else Muted, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    val tabColor by animateColorAsState(if (selected) Accent.copy(alpha = 0.22f) else Color.Transparent, animationSpec = tween(220), label = "tab-color")
+                    val textColor by animateColorAsState(if (selected) Ink else Muted, animationSpec = tween(220), label = "tab-text")
+                    Surface(onClick = { page = tab }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp), color = tabColor) {
+                        Text(tab, Modifier.padding(vertical = 12.dp), color = textColor, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
             }
         }
-        when (page) {
+        AnimatedContent(
+            targetState = page,
+            transitionSpec = {
+                (fadeIn(tween(240)) + slideInHorizontally(initialOffsetX = { it / 14 })) togetherWith
+                    (fadeOut(tween(160)) + slideOutHorizontally(targetOffsetX = { -it / 18 }))
+            },
+            label = "screen-transition"
+        ) { currentPage ->
+        when (currentPage) {
             "Home" -> {
                 Header("DEVICE OVERVIEW")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -218,6 +244,7 @@ private fun NexoraApp() {
                 }, modifier = Modifier.fillMaxWidth()) { Text("Clear session history") }
             }
         }
+        }
         Spacer(Modifier.height(8.dp))
         Text("NEXORA • VERSION 1.1.0", color = Muted, fontSize = 10.sp)
     }
@@ -227,7 +254,7 @@ private fun NexoraApp() {
     Text(text, color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
 }
 @Composable private fun Metric(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
+    Card(modifier.animateContentSize(tween(220)), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
             Text(value, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp, maxLines = 3)
@@ -235,7 +262,7 @@ private fun NexoraApp() {
     }
 }
 @Composable private fun Info(title: String, value: String) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
+    Card(Modifier.fillMaxWidth().animateContentSize(tween(220)), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
             Text(value, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
