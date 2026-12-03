@@ -6,7 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
-import android.os.Build
+import android.os.Environment
+import android.os.StatFs
 
 data class RamInfo(
     val totalRamMb: Long,
@@ -21,6 +22,13 @@ data class BatteryInfo(
     val chargingStatus: String,
     val healthStatus: String,
     val temperatureCelsius: Float
+)
+
+data class StorageInfo(
+    val totalStorageGb: Double,
+    val usedStorageGb: Double,
+    val availableStorageGb: Double,
+    val usagePercent: Int
 )
 
 class DeviceMonitor(context: Context) {
@@ -123,6 +131,37 @@ class DeviceMonitor(context: Context) {
             chargingStatus = chargingStatus,
             healthStatus = healthStatus,
             temperatureCelsius = temperature
+        )
+    }
+
+    fun getStorageInfo(): StorageInfo {
+        val storagePath = Environment.getDataDirectory()
+        val statFs = StatFs(storagePath.path)
+
+        val blockSize = statFs.blockSizeLong
+        val totalBytes = statFs.blockCountLong * blockSize
+        val availableBytes = statFs.availableBlocksLong * blockSize
+        val usedBytes = totalBytes - availableBytes
+
+        val bytesPerGb = 1024.0 * 1024.0 * 1024.0
+
+        val totalGb = totalBytes / bytesPerGb
+        val availableGb = availableBytes / bytesPerGb
+        val usedGb = usedBytes / bytesPerGb
+
+        val usagePercent = if (totalBytes > 0) {
+            ((usedBytes.toDouble() / totalBytes.toDouble()) * 100)
+                .toInt()
+                .coerceIn(0, 100)
+        } else {
+            0
+        }
+
+        return StorageInfo(
+            totalStorageGb = totalGb,
+            usedStorageGb = usedGb,
+            availableStorageGb = availableGb,
+            usagePercent = usagePercent
         )
     }
 }
