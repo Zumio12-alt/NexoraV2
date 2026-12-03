@@ -59,6 +59,7 @@ private fun NexoraApp() {
     var storage by remember { mutableStateOf("Reading…") }
     var thermal by remember { mutableStateOf("Reading…") }
     var network by remember { mutableStateOf("Checking…") }
+    var lastUpdated by remember { mutableStateOf("Waiting for first reading") }
     var games by remember { mutableStateOf(discoverGames(context, prefs)) }
     var activeName by remember { mutableStateOf(prefs.getString("active_name", null)) }
     var activePackage by remember { mutableStateOf(prefs.getString("active_package", null)) }
@@ -79,8 +80,12 @@ private fun NexoraApp() {
             storage = "${s.usagePercent}% • " + String.format(Locale.US, "%.1f/%.1f GB", s.usedStorageGb, s.totalStorageGb)
             thermal = monitor.getThermalInfo().status
             network = networkStatus(context)
-            delay(5000)
+            lastUpdated = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+            delay(2000)
         }
+    }
+    LaunchedEffect(page) {
+        if (page == "Games") games = discoverGames(context, prefs)
     }
     LaunchedEffect(started) {
         while (started > 0L) {
@@ -93,13 +98,17 @@ private fun NexoraApp() {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("N E X O R A", color = Cyan, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
-                Text("Gaming Performance Suite", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                Text("Gaming Performance Suite", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 2, lineHeight = 24.sp)
             }
             Surface(shape = RoundedCornerShape(50), color = PanelRaised, border = BorderStroke(1.dp, Stroke)) {
                 Text("● LIVE", Modifier.padding(horizontal = 11.dp, vertical = 7.dp), color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
         Text("DEVICE CONTROL CENTER  /  ANDROID", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("AUTO-REFRESH  •  2 SEC", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp)
+            Text("UPDATED $lastUpdated", color = Muted, fontSize = 9.sp)
+        }
         Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = Panel, border = BorderStroke(1.dp, Stroke)) {
             Row(Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 listOf("Home", "Games", "Sessions", "Settings").forEach { tab ->
@@ -138,7 +147,7 @@ private fun NexoraApp() {
                     Info("NO ACTIVE SESSION", "Choose a game and start a tracked session in Games.")
                     Button(onClick = { page = "Games" }, modifier = Modifier.fillMaxWidth()) { Text("Open game library") }
                 }
-                Text("Thermal is Android's severity status, not CPU/GPU temperature. Network shows connection validation, not ping.", color = Muted, fontSize = 10.sp)
+                Text("Thermal shows Android's severity status, not CPU/GPU temperature. Network shows connection validation, not ping.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
             }
             "Games" -> {
                 Header("GAME LIBRARY")
@@ -221,7 +230,7 @@ private fun NexoraApp() {
     Card(modifier, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, color = Cyan, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Text(value, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, lineHeight = 17.sp, maxLines = 3)
         }
     }
 }
@@ -229,7 +238,7 @@ private fun NexoraApp() {
     Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Panel), border = BorderStroke(1.dp, Stroke)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-            Text(value, color = Muted, fontSize = 12.sp)
+            Text(value, color = Muted, fontSize = 12.sp, lineHeight = 17.sp)
         }
     }
 }
