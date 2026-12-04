@@ -266,7 +266,7 @@ private suspend fun runGameServiceAction(
 ): String = suspendCancellableCoroutine { continuation ->
     val args = Shizuku.UserServiceArgs(
         ComponentName(context, EngineShellUserService::class.java)
-    ).daemon(false).tag("nexora-engine-shell").processNameSuffix("nexora_engine_shell").version(3)
+    ).daemon(false).tag("nexora-engine-shell").processNameSuffix("nexora_engine_shell").version(4)
 
     lateinit var connection: ServiceConnection
     fun cleanup() {
