@@ -2,6 +2,9 @@ package com.nexora.app.performance
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.ComponentName
+import android.content.ServiceConnection
+import android.os.IBinder
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -48,6 +51,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import rikka.shizuku.Shizuku
 import java.util.Locale
 
@@ -86,6 +91,9 @@ fun PerformanceEngineScreen() {
     var diagnosticRows by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
     var diagnosticStatus by remember { mutableStateOf("No privileged scan has been run yet.") }
     var scanning by remember { mutableStateOf(false) }
+    var systemProbeOutput by remember { mutableStateOf<String?>(null) }
+    var probing by remember { mutableStateOf(false) }
+    var probeStatus by remember { mutableStateOf("Run a read-only probe of Android game, thermal, memory, and build services.") }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -273,6 +281,44 @@ fun PerformanceEngineScreen() {
         }
 
         Column(
+            modifier = Modifier.fillMaxWidth().background(Color(0xFF111820), RoundedCornerShape(18.dp))
+                .border(1.dp, EngineViolet.copy(alpha = 0.35f), RoundedCornerShape(18.dp)).padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("ANDROID SYSTEM PROBE", color = EngineText, fontSize = 11.sp, fontWeight = FontWeight.Black)
+            Text("Reads Android Game Manager command support, registered game services, thermal service output, memory totals, and build properties using the Shizuku shell identity.", color = EngineMuted, fontSize = 9.sp, lineHeight = 14.sp)
+            Text(probeStatus, color = EngineMuted, fontSize = 10.sp, lineHeight = 15.sp)
+            Button(
+                onClick = {
+                    probing = true
+                    probeStatus = "Connecting to the NEXORA privileged diagnostic service…"
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching { runSystemProbe(context) }
+                        }
+                        result.onSuccess {
+                            systemProbeOutput = it
+                            probeStatus = "Probe completed • read-only • no settings changed"
+                        }.onFailure {
+                            systemProbeOutput = null
+                            probeStatus = "Probe failed: ${it.message ?: it.javaClass.simpleName}"
+                        }
+                        probing = false
+                    }
+                },
+                enabled = !probing && bridge.running && bridge.permissionGranted,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = EngineLime, contentColor = Color(0xFF090B0E)),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(if (probing) "PROBING…" else "PROBE ANDROID GAME SERVICES", fontSize = 10.sp, fontWeight = FontWeight.Black)
+            }
+            systemProbeOutput?.let {
+                Text(it, color = EngineText, fontSize = 9.sp, lineHeight = 13.sp)
+            }
+        }
+
+        Column(
             modifier = Modifier.fillMaxWidth().background(EnginePanel, RoundedCornerShape(18.dp))
                 .border(1.dp, EngineLine, RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -289,6 +335,44 @@ fun PerformanceEngineScreen() {
         }
     }
 }
+
+
+private suspend fun runSystemProbe(context: Context): String =
+    suspendCancellableCoroutine { continuation ->
+        val args = Shizuku.UserServiceArgs(
+            ComponentName(context, EngineShellUserService::class.java)
+        ).daemon(false).tag("nexora-engine-shell").version(1)
+
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                val remote = IEngineShell.Stub.asInterface(service)
+                Thread {
+                    try {
+                        val output = remote.runReadOnlyProbe()
+                        if (continuation.isActive) continuation.resume(output)
+                    } catch (error: Exception) {
+                        if (continuation.isActive) continuation.resume(
+                            "Remote diagnostic failed: ${error.message ?: error.javaClass.simpleName}"
+                        )
+                    }
+                }.start()
+            }
+
+            override fun onServiceDisconnected(name: ComponentName?) {
+                if (continuation.isActive) {
+                    continuation.resume("Shizuku diagnostic service disconnected.")
+                }
+            }
+        }
+
+        try {
+            Shizuku.bindUserService(args, connection)
+        } catch (error: Exception) {
+            if (continuation.isActive) {
+                continuation.resume("Unable to start diagnostic service: ${error.message ?: error.javaClass.simpleName}")
+            }
+        }
+    }
 
 private fun readPrivilegedDiagnostics(): List<Pair<String, String>> {
     val uid = Shizuku.getUid()
