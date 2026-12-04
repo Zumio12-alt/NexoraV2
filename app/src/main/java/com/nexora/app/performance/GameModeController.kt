@@ -55,6 +55,8 @@ fun GameModeController(bridgeReady: Boolean) {
     var modeOutput by remember { mutableStateOf<String?>(null) }
     var actionOutput by remember { mutableStateOf<String?>(null) }
     var configOutput by remember { mutableStateOf<String?>(null) }
+    var selectedFps by remember { mutableStateOf("60") }
+    var selectedDownscale by remember { mutableStateOf("disable") }
     var busy by remember { mutableStateOf(false) }
     var status by remember {
         mutableStateOf(
@@ -94,6 +96,14 @@ fun GameModeController(bridgeReady: Boolean) {
         val game = selectedGame ?: return
         configOutput = "Reading Android custom configuration…"
         perform({ it.queryGameConfigs(game.packageName) }, updateConfig = true)
+    }
+
+    fun applyCustomConfig() {
+        val game = selectedGame ?: return
+        actionOutput = null
+        perform({
+            it.applyGameConfig(game.packageName, selectedFps, selectedDownscale)
+        })
     }
 
     fun applyMode(mode: String) {
@@ -174,6 +184,35 @@ fun GameModeController(bridgeReady: Boolean) {
                 Text(if (busy) "READING…" else "READ CUSTOM FPS / RESOLUTION CONFIG",
                     fontSize = 9.sp, fontWeight = FontWeight.Black)
             }
+            Text("CUSTOM FPS OVERRIDE", color = GameLime, fontSize = 8.sp, fontWeight = FontWeight.Black)
+            Text("Select a target FPS. Android applies it only if the game/device supports the intervention.", color = GameMuted, fontSize = 9.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("30", "45", "60", "90", "120", "disable").forEach { value ->
+                    ModeActionButton(Modifier.weight(1f), if (selectedFps == value) "[$value]" else value, busy) {
+                        selectedFps = value
+                    }
+                }
+            }
+            Text("RESOLUTION SCALE", color = GameLime, fontSize = 8.sp, fontWeight = FontWeight.Black)
+            Text("Lower scaling reduces render resolution and may improve GPU headroom, at the cost of image clarity.", color = GameMuted, fontSize = 9.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("0.9", "0.85", "0.8", "0.75", "disable").forEach { value ->
+                    ModeActionButton(Modifier.weight(1f), if (selectedDownscale == value) "[$value]" else value, busy) {
+                        selectedDownscale = value
+                    }
+                }
+            }
+            Button(
+                onClick = { applyCustomConfig() },
+                enabled = bridgeReady && !busy && selectedGame != null,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = GameLime, contentColor = Color(0xFF090B0E)),
+                shape = RoundedCornerShape(11.dp)
+            ) {
+                Text(if (busy) "APPLYING…" else "APPLY CUSTOM GAME CONFIG",
+                    fontSize = 9.sp, fontWeight = FontWeight.Black)
+            }
+            Text("Selected: ${selectedFps} FPS • scale ${selectedDownscale}. Applying changes Android's Game Manager override for this game.", color = GameMuted, fontSize = 9.sp)
             configOutput?.let {
                 Text("CUSTOM CONFIGURATION", color = GameLime, fontSize = 8.sp, fontWeight = FontWeight.Black)
                 Text(it, color = GameText, fontSize = 9.sp, lineHeight = 13.sp)
@@ -267,7 +306,7 @@ private suspend fun runGameServiceAction(
 ): String = suspendCancellableCoroutine { continuation ->
     val args = Shizuku.UserServiceArgs(
         ComponentName(context, EngineShellUserService::class.java)
-    ).daemon(false).tag("nexora-engine-shell").processNameSuffix("nexora_engine_shell").version(5)
+    ).daemon(false).tag("nexora-engine-shell").processNameSuffix("nexora_engine_shell").version(6)
 
     lateinit var connection: ServiceConnection
     fun cleanup() {
