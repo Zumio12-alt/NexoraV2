@@ -43,50 +43,73 @@ private val LabLine = Color(0xFF29323B)
 private val LabLime = Color(0xFFC8F36A)
 private val LabText = Color(0xFFF2F5F0)
 private val LabMuted = Color(0xFF8D98A2)
+private val LabAlert = Color(0xFFFFA36B)
 
-private data class LabSample(
+private data class StabilitySample(
+    val timestamp: Long,
     val availableRamMb: Long,
     val batteryTempC: Float,
     val thermalStatus: Int
 )
 
-private data class LabRun(
-    val type: String,
+private data class StabilityReport(
     val timestamp: Long,
     val durationMs: Long,
-    val samples: Int,
-    val averageAvailableRamMb: Long,
+    val sampleCount: Int,
     val minimumAvailableRamMb: Long,
     val averageBatteryTempC: Float,
-    val peakThermalStatus: Int
+    val peakThermalStatus: Int,
+    val events: List<String>
 )
 
 @Composable
 fun PerformanceLabScreen() {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("nexora_performance_lab", Context.MODE_PRIVATE) }
-    val history = remember {
-        mutableStateListOf<LabRun>().apply { addAll(loadRuns(prefs)) }
-    }
-    var testType by remember { mutableStateOf("BASELINE") }
+    val prefs = remember { context.getSharedPreferences("nexora_stability_monitor", Context.MODE_PRIVATE) }
+    val history = remember { mutableStateListOf<StabilityReport>().apply { addAll(loadStabilityReports(prefs)) } }
+    val events = remember { mutableStateListOf<String>() }
     var running by remember { mutableStateOf(false) }
     var startedAt by remember { mutableStateOf(0L) }
-    var samples by remember { mutableStateOf<List<LabSample>>(emptyList()) }
     var elapsedSeconds by remember { mutableStateOf(0L) }
-    var latest by remember { mutableStateOf<LabSample?>(null) }
+    var samples by remember { mutableStateOf<List<StabilitySample>>(emptyList()) }
+    var latest by remember { mutableStateOf<StabilitySample?>(null) }
+    var peakRamMb by remember { mutableStateOf(0L) }
+    var previousThermal by remember { mutableStateOf(-1) }
+    var ramDropActive by remember { mutableStateOf(false) }
 
     LaunchedEffect(running) {
         while (running) {
-            val sample = captureLabSample(context)
+            val sample = captureStabilitySample(context)
+            val previous = latest
             samples = samples + sample
             latest = sample
             elapsedSeconds = ((System.currentTimeMillis() - startedAt) / 1000L).coerceAtLeast(0L)
+
+            if (peakRamMb == 0L || sample.availableRamMb > peakRamMb) {
+                peakRamMb = sample.availableRamMb
+                ramDropActive = false
+            } else {
+                val dropMb = peakRamMb - sample.availableRamMb
+                val dropPercent = dropMb.toDouble() / peakRamMb.toDouble()
+                if (!ramDropActive && dropMb >= 256L && dropPercent >= 0.25) {
+                    addStabilityEvent(events, "Available RAM dropped by ${dropMb} MB (${(dropPercent * 100).toInt()}%) from this session's observed peak.")
+                    ramDropActive = true
+                } else if (dropPercent < 0.15) {
+                    ramDropActive = false
+                }
+            }
+
+            if (sample.thermalStatus >= 2 && previousThermal >= 0 && sample.thermalStatus > previousThermal) {
+                addStabilityEvent(events, "Android thermal severity increased to ${thermalLabel(sample.thermalStatus)}.")
+            }
+            if (previous != null && previous.batteryTempC >= 0f && sample.batteryTempC >= 0f &&
+                sample.batteryTempC - previous.batteryTempC >= 3f) {
+                addStabilityEvent(events, "Battery temperature rose by ${"%.1f".format(Locale.US, sample.batteryTempC - previous.batteryTempC)} °C between samples.")
+            }
+            previousThermal = sample.thermalStatus
             delay(5000L)
         }
     }
-
-    val baseline = history.firstOrNull { it.type == "BASELINE" }
-    val tuned = history.firstOrNull { it.type == "TUNED" }
 
     Column(
         modifier = Modifier.fillMaxWidth().background(LabPanel, RoundedCornerShape(20.dp))
@@ -94,122 +117,124 @@ fun PerformanceLabScreen() {
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("NEXORA PERFORMANCE LAB", color = LabLime, fontSize = 9.sp,
+            Text("NEXORA STABILITY MONITOR", color = LabLime, fontSize = 9.sp,
                 fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
-            Text("Measure the difference.", color = LabText, fontSize = 19.sp, fontWeight = FontWeight.Black)
+            Text("Know how your session is holding up.", color = LabText, fontSize = 19.sp,
+                fontWeight = FontWeight.Black)
             Text(
-                "Collects system memory, battery temperature and Android thermal severity while you play. It does not claim to measure in-game FPS.",
+                "Live system telemetry while you play. Samples available RAM, battery temperature and Android thermal severity every 5 seconds. It does not measure game FPS or detect game crashes.",
                 color = LabMuted, fontSize = 9.sp, lineHeight = 14.sp
             )
         }
 
-        Text("TEST PROFILE", color = LabLime, fontSize = 8.sp, fontWeight = FontWeight.Black)
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("BASELINE", "TUNED").forEach { type ->
-                val selected = testType == type
-                OutlinedButton(
-                    onClick = { if (!running) testType = type },
-                    enabled = !running,
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = if (selected) LabLime else LabText
-                    )
-                ) {
-                    Text(if (selected) "● $type" else type, fontSize = 9.sp, fontWeight = FontWeight.Black)
-                }
-            }
+        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text(if (running) "MONITORING LIVE" else "MONITOR IDLE",
+                color = if (running) LabLime else LabMuted, fontSize = 9.sp, fontWeight = FontWeight.Black)
+            Text(if (running) formatElapsed(elapsedSeconds) else "5-SECOND SAMPLING",
+                color = LabText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
-        Text(
-            if (testType == "BASELINE")
-                "Baseline: run CODM with the stock/default Game Manager configuration."
-            else
-                "Tuned: apply your selected NEXORA override first (currently 120 FPS, native scale).",
-            color = LabMuted, fontSize = 9.sp, lineHeight = 14.sp
-        )
+
+        latest?.let {
+            LabMetricRow("AVAILABLE RAM", "${it.availableRamMb} MB")
+            LabMetricRow("BATTERY TEMPERATURE", formatTemp(it.batteryTempC))
+            LabMetricRow("THERMAL SEVERITY", thermalLabel(it.thermalStatus))
+            LabMetricRow("SESSION SAMPLES", samples.size.toString())
+        } ?: run {
+            LabMetricRow("AVAILABLE RAM", "Waiting for session")
+            LabMetricRow("BATTERY TEMPERATURE", "—")
+            LabMetricRow("THERMAL SEVERITY", "—")
+        }
 
         if (running) {
-            Text("TEST RUNNING • ${formatElapsed(elapsedSeconds)}", color = LabLime,
-                fontSize = 12.sp, fontWeight = FontWeight.Black)
-            latest?.let {
-                LabMetricRow("AVAILABLE RAM", "${it.availableRamMb} MB")
-                LabMetricRow("BATTERY TEMPERATURE", if (it.batteryTempC >= 0f) "${"%.1f".format(Locale.US, it.batteryTempC)} °C" else "Unavailable")
-                LabMetricRow("THERMAL SEVERITY", thermalLabel(it.thermalStatus))
-            }
-            Text("${samples.size} samples • one sample every 5 seconds", color = LabMuted, fontSize = 8.sp)
             Button(
                 onClick = {
-                    val finalSample = captureLabSample(context)
-                    val all = samples + finalSample
-                    val run = buildRun(testType, startedAt, all)
-                    history.add(0, run)
+                    val finalSample = captureStabilitySample(context)
+                    val allSamples = samples + finalSample
+                    val report = buildStabilityReport(startedAt, allSamples, events.toList())
+                    history.add(0, report)
                     while (history.size > 10) history.removeAt(history.lastIndex)
-                    saveRuns(prefs, history)
-                    samples = emptyList()
-                    running = false
-                    elapsedSeconds = 0L
+                    saveStabilityReports(prefs, history)
                     latest = finalSample
+                    running = false
+                    samples = emptyList()
+                    elapsedSeconds = 0L
+                    peakRamMb = 0L
+                    previousThermal = -1
+                    ramDropActive = false
+                    events.clear()
                 },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = LabLime, contentColor = Color(0xFF090B0E)),
                 shape = RoundedCornerShape(11.dp)
-            ) { Text("STOP & SAVE TEST", fontSize = 9.sp, fontWeight = FontWeight.Black) }
+            ) { Text("STOP MONITORING & SAVE REPORT", fontSize = 9.sp, fontWeight = FontWeight.Black) }
         } else {
             Button(
                 onClick = {
-                    samples = listOf(captureLabSample(context))
-                    latest = samples.first()
+                    val first = captureStabilitySample(context)
+                    samples = listOf(first)
+                    latest = first
                     startedAt = System.currentTimeMillis()
                     elapsedSeconds = 0L
+                    peakRamMb = first.availableRamMb
+                    previousThermal = first.thermalStatus
+                    ramDropActive = false
+                    events.clear()
                     running = true
                 },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = LabLime, contentColor = Color(0xFF090B0E)),
                 shape = RoundedCornerShape(11.dp)
-            ) { Text("START ${testType} TEST", fontSize = 9.sp, fontWeight = FontWeight.Black) }
+            ) { Text("START LIVE MONITOR", fontSize = 9.sp, fontWeight = FontWeight.Black) }
         }
 
-        if (baseline != null && tuned != null) {
-            Text("BASELINE VS TUNED", color = LabLime, fontSize = 8.sp, fontWeight = FontWeight.Black)
-            LabMetricRow("AVAILABLE RAM • AVG", "${baseline.averageAvailableRamMb} → ${tuned.averageAvailableRamMb} MB")
-            LabMetricRow("AVAILABLE RAM • MIN", "${baseline.minimumAvailableRamMb} → ${tuned.minimumAvailableRamMb} MB")
-            LabMetricRow("BATTERY TEMP • AVG", "${formatTemp(baseline.averageBatteryTempC)} → ${formatTemp(tuned.averageBatteryTempC)}")
-            LabMetricRow("THERMAL PEAK", "${thermalLabel(baseline.peakThermalStatus)} → ${thermalLabel(tuned.peakThermalStatus)}")
-            Text("These are system-level observations, not a controlled FPS benchmark. Repeat each test under similar conditions.", color = LabMuted, fontSize = 8.sp, lineHeight = 13.sp)
+        if (events.isNotEmpty()) {
+            Text("LIVE STABILITY EVENTS", color = LabAlert, fontSize = 8.sp, fontWeight = FontWeight.Black)
+            events.takeLast(4).reversed().forEach { event ->
+                Text("• $event", color = LabText, fontSize = 9.sp, lineHeight = 14.sp)
+            }
         } else {
-            Text("Run one BASELINE test and one TUNED test to unlock the comparison.", color = LabMuted, fontSize = 9.sp)
+            Text(if (running) "No stability events detected in this session." else "Session events will appear here when monitoring is active.",
+                color = LabMuted, fontSize = 9.sp)
         }
 
         if (history.isNotEmpty()) {
-            Text("SAVED TESTS", color = LabLime, fontSize = 8.sp, fontWeight = FontWeight.Black)
-            history.take(5).forEach { run ->
-                val date = SimpleDateFormat("MMM d • HH:mm", Locale.getDefault()).format(Date(run.timestamp))
+            Text("SAVED SESSION REPORTS", color = LabLime, fontSize = 8.sp, fontWeight = FontWeight.Black)
+            history.take(5).forEach { report ->
+                val date = SimpleDateFormat("MMM d • HH:mm", Locale.getDefault()).format(Date(report.timestamp))
                 Column(
                     modifier = Modifier.fillMaxWidth().background(Color(0xFF0D1217), RoundedCornerShape(10.dp))
                         .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    LabMetricRow("${run.type} • $date", formatElapsed(run.durationMs / 1000L))
-                    LabMetricRow("AVG AVAILABLE RAM", "${run.averageAvailableRamMb} MB")
-                    LabMetricRow("AVG BATTERY TEMP", formatTemp(run.averageBatteryTempC))
-                    LabMetricRow("PEAK THERMAL", thermalLabel(run.peakThermalStatus))
-                    Text("${run.samples} samples", color = LabMuted, fontSize = 8.sp)
+                    LabMetricRow(date, formatElapsed(report.durationMs / 1000L))
+                    LabMetricRow("SAMPLES", report.sampleCount.toString())
+                    LabMetricRow("MIN AVAILABLE RAM", "${report.minimumAvailableRamMb} MB")
+                    LabMetricRow("AVG BATTERY TEMP", formatTemp(report.averageBatteryTempC))
+                    LabMetricRow("PEAK THERMAL", thermalLabel(report.peakThermalStatus))
+                    LabMetricRow("STABILITY EVENTS", report.events.size.toString())
+                    report.events.take(3).forEach { event ->
+                        Text("• $event", color = LabMuted, fontSize = 8.sp, lineHeight = 12.sp)
+                    }
                 }
             }
             OutlinedButton(
                 onClick = {
                     history.clear()
-                    prefs.edit().remove("runs").apply()
+                    prefs.edit().remove("reports").apply()
                 },
                 enabled = !running,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(10.dp)
-            ) { Text("CLEAR TEST HISTORY", fontSize = 8.sp) }
+            ) { Text("CLEAR SESSION HISTORY", fontSize = 8.sp) }
         }
     }
 }
 
-private fun captureLabSample(context: Context): LabSample {
+private fun addStabilityEvent(events: MutableList<String>, message: String) {
+    if (events.size < 20) events.add(message)
+}
+
+private fun captureStabilitySample(context: Context): StabilitySample {
     val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
     val memory = ActivityManager.MemoryInfo()
     manager.getMemoryInfo(memory)
@@ -217,59 +242,62 @@ private fun captureLabSample(context: Context): LabSample {
     val rawTemp = batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1) ?: -1
     val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
     val thermal = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-        power.currentThermalStatus
-    } else {
-        -1
-    }
-    return LabSample(memory.availMem / (1024L * 1024L), if (rawTemp >= 0) rawTemp / 10f else -1f, thermal)
-}
-
-private fun buildRun(type: String, startedAt: Long, samples: List<LabSample>): LabRun {
-    val validTemps = samples.map { it.batteryTempC }.filter { it >= 0f }
-    return LabRun(
-        type = type,
-        timestamp = startedAt,
-        durationMs = (System.currentTimeMillis() - startedAt).coerceAtLeast(0L),
-        samples = samples.size,
-        averageAvailableRamMb = samples.map { it.availableRamMb }.average().toLong(),
-        minimumAvailableRamMb = samples.minOf { it.availableRamMb },
-        averageBatteryTempC = if (validTemps.isEmpty()) -1f else validTemps.average().toFloat(),
-        peakThermalStatus = samples.maxOf { it.thermalStatus }
+        runCatching { power.currentThermalStatus }.getOrDefault(-1)
+    } else -1
+    return StabilitySample(
+        System.currentTimeMillis(),
+        memory.availMem / (1024L * 1024L),
+        if (rawTemp >= 0) rawTemp / 10f else -1f,
+        thermal
     )
 }
 
-private fun saveRuns(prefs: android.content.SharedPreferences, runs: List<LabRun>) {
-    val array = JSONArray()
-    runs.forEach { run ->
-        array.put(JSONObject().apply {
-            put("type", run.type)
-            put("timestamp", run.timestamp)
-            put("durationMs", run.durationMs)
-            put("samples", run.samples)
-            put("averageAvailableRamMb", run.averageAvailableRamMb)
-            put("minimumAvailableRamMb", run.minimumAvailableRamMb)
-            put("averageBatteryTempC", run.averageBatteryTempC.toDouble())
-            put("peakThermalStatus", run.peakThermalStatus)
-        })
-    }
-    prefs.edit().putString("runs", array.toString()).apply()
+private fun buildStabilityReport(startedAt: Long, samples: List<StabilitySample>, events: List<String>): StabilityReport {
+    val validTemps = samples.map { it.batteryTempC }.filter { it >= 0f }
+    return StabilityReport(
+        timestamp = startedAt,
+        durationMs = (System.currentTimeMillis() - startedAt).coerceAtLeast(0L),
+        sampleCount = samples.size,
+        minimumAvailableRamMb = samples.minOfOrNull { it.availableRamMb } ?: 0L,
+        averageBatteryTempC = if (validTemps.isEmpty()) -1f else validTemps.average().toFloat(),
+        peakThermalStatus = samples.map { it.thermalStatus }.filter { it >= 0 }.maxOrNull() ?: -1,
+        events = events
+    )
 }
 
-private fun loadRuns(prefs: android.content.SharedPreferences): List<LabRun> {
-    val raw = prefs.getString("runs", null) ?: return emptyList()
+private fun saveStabilityReports(prefs: android.content.SharedPreferences, reports: List<StabilityReport>) {
+    val array = JSONArray()
+    reports.forEach { report ->
+        val eventArray = JSONArray()
+        report.events.forEach { eventArray.put(it) }
+        array.put(JSONObject().apply {
+            put("timestamp", report.timestamp)
+            put("durationMs", report.durationMs)
+            put("sampleCount", report.sampleCount)
+            put("minimumAvailableRamMb", report.minimumAvailableRamMb)
+            put("averageBatteryTempC", report.averageBatteryTempC.toDouble())
+            put("peakThermalStatus", report.peakThermalStatus)
+            put("events", eventArray)
+        })
+    }
+    prefs.edit().putString("reports", array.toString()).apply()
+}
+
+private fun loadStabilityReports(prefs: android.content.SharedPreferences): List<StabilityReport> {
+    val raw = prefs.getString("reports", null) ?: return emptyList()
     return runCatching {
         val array = JSONArray(raw)
         (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
-            LabRun(
-                item.getString("type"),
+            val eventArray = item.optJSONArray("events") ?: JSONArray()
+            StabilityReport(
                 item.getLong("timestamp"),
                 item.getLong("durationMs"),
-                item.getInt("samples"),
-                item.getLong("averageAvailableRamMb"),
+                item.getInt("sampleCount"),
                 item.getLong("minimumAvailableRamMb"),
                 item.optDouble("averageBatteryTempC", -1.0).toFloat(),
-                item.getInt("peakThermalStatus")
+                item.optInt("peakThermalStatus", -1),
+                (0 until eventArray.length()).map { eventArray.getString(it) }
             )
         }
     }.getOrDefault(emptyList())
