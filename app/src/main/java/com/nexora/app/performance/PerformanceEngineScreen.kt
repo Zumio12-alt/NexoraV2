@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +44,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import java.util.Locale
 
@@ -77,7 +81,11 @@ private data class DeviceSnapshot(
 @Composable
 fun PerformanceEngineScreen() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var bridge by remember { mutableStateOf(readBridgeState(context)) }
+    var diagnosticRows by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var diagnosticStatus by remember { mutableStateOf("No privileged scan has been run yet.") }
+    var scanning by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -192,7 +200,7 @@ fun PerformanceEngineScreen() {
                 ) { Text("REFRESH BRIDGE STATUS", fontSize = 10.sp, fontWeight = FontWeight.Black) }
             }
             Text(
-                "The bridge is currently used for connection and permission detection only. NEXORA has not changed CPU/GPU clocks or system settings.",
+                "Connected bridge access is ready. The diagnostic scan below only reads server identity and permission availability; it does not change device settings.",
                 color = EngineMuted, fontSize = 9.sp, lineHeight = 14.sp
             )
         }
@@ -220,19 +228,89 @@ fun PerformanceEngineScreen() {
         Column(
             modifier = Modifier.fillMaxWidth().background(Color(0xFF111820), RoundedCornerShape(18.dp))
                 .border(1.dp, EngineViolet.copy(alpha = 0.35f), RoundedCornerShape(18.dp)).padding(15.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Filled.Security, null, tint = EngineViolet, modifier = Modifier.size(18.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("SHIZUKU SYSTEM DIAGNOSTICS", color = EngineText, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                    Text("READ-ONLY PRIVILEGE AUDIT", color = EngineMuted, fontSize = 8.sp, letterSpacing = 0.8.sp)
+                }
+            }
+            Text(diagnosticStatus, color = EngineMuted, fontSize = 10.sp, lineHeight = 15.sp)
+            Button(
+                onClick = {
+                    if (!bridge.running || !bridge.permissionGranted) {
+                        diagnosticStatus = "Connect Shizuku and grant NEXORA access before scanning."
+                        return@Button
+                    }
+                    scanning = true
+                    diagnosticStatus = "Reading Shizuku server identity and permission availability…"
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { runCatching { readPrivilegedDiagnostics() } }
+                        result.onSuccess {
+                            diagnosticRows = it
+                            diagnosticStatus = "Scan complete • read-only checks"
+                        }.onFailure {
+                            diagnosticStatus = "Scan failed: ${it.message ?: it.javaClass.simpleName}"
+                            diagnosticRows = null
+                        }
+                        scanning = false
+                    }
+                },
+                enabled = !scanning && bridge.running && bridge.permissionGranted,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = EngineLime, contentColor = Color(0xFF090B0E)),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(if (scanning) "SCANNING…" else "RUN PRIVILEGED SCAN", fontSize = 10.sp, fontWeight = FontWeight.Black)
+            }
+            diagnosticRows?.forEach { (label, value) -> CapabilityRow(label, value) }
+            Text(
+                "Permission results describe what the Shizuku server reports. They do not guarantee that every OEM service exposes a usable control.",
+                color = EngineMuted, fontSize = 9.sp, lineHeight = 14.sp
+            )
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth().background(EnginePanel, RoundedCornerShape(18.dp))
+                .border(1.dp, EngineLine, RoundedCornerShape(18.dp)).padding(15.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Filled.Thermostat, null, tint = EngineViolet, modifier = Modifier.size(18.dp))
                 Text("ENGINE STATUS", color = EngineText, fontSize = 11.sp, fontWeight = FontWeight.Black)
             }
-            Text("Capability scan complete", color = EngineLime, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text("Bridge connected • diagnostics ready", color = EngineLime, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Next modules: supported system controls, game-aware profiles, and repeatable before/after performance tests.",
+                "Next modules: verified game-mode interfaces, supported system controls, and repeatable before/after performance tests.",
                 color = EngineMuted, fontSize = 10.sp, lineHeight = 15.sp
             )
         }
     }
+}
+
+private fun readPrivilegedDiagnostics(): List<Pair<String, String>> {
+    val uid = Shizuku.getUid()
+    val context = runCatching { Shizuku.getSELinuxContext() }.getOrNull().orEmpty().ifBlank { "Unavailable" }
+    fun permission(name: String): String = runCatching {
+        if (Shizuku.checkRemotePermission(name) == PackageManager.PERMISSION_GRANTED) "GRANTED" else "NOT GRANTED"
+    }.getOrDefault("CHECK FAILED")
+
+    return listOf(
+        "SHIZUKU SERVER API" to runCatching { Shizuku.getVersion().toString() }.getOrDefault("Unavailable"),
+        "SERVER UID" to uid.toString(),
+        "SERVER IDENTITY" to when (uid) {
+            0 -> "ROOT"
+            2000 -> "ADB SHELL"
+            else -> "UID $uid"
+        },
+        "SELINUX CONTEXT" to context,
+        "DUMP PERMISSION" to permission("android.permission.DUMP"),
+        "WRITE SECURE SETTINGS" to permission("android.permission.WRITE_SECURE_SETTINGS"),
+        "PACKAGE USAGE STATS" to permission("android.permission.PACKAGE_USAGE_STATS"),
+        "CHANGE CONFIGURATION" to permission("android.permission.CHANGE_CONFIGURATION")
+    )
 }
 
 @Composable
