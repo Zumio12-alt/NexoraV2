@@ -836,24 +836,7 @@ private fun SessionScreen(
 private fun SettingsScreen(onRefresh: () -> Unit, onClear: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
         PageIntro("PREFERENCES", "Your setup. Your rules.", "LOCAL CONFIGURATION")
-        SettingRow("LOCAL STORAGE", private fun discoverLaunchableApps(context: Context): List<Pair<String, String>> {
-    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    return context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL).mapNotNull { item ->
-        val app = item.activityInfo?.applicationInfo ?: return@mapNotNull null
-        if (app.packageName == context.packageName) return@mapNotNull null
-        item.loadLabel(context.packageManager).toString() to app.packageName
-    }.distinctBy { it.second }.sortedBy { it.first.lowercase(Locale.getDefault()) }
-}
-
-private fun discoverGames(context: Context, prefs: android.content.SharedPreferences): List<Pair<String, String>> {
-    val manual = prefs.getStringSet("manual_apps", emptySet()) ?: emptySet()
-    return discoverLaunchableApps(context).filter { app ->
-        val info = runCatching { context.packageManager.getApplicationInfo(app.second, 0) }.getOrNull()
-        info?.category == ApplicationInfo.CATEGORY_GAME || manual.contains(app.second)
-    }
-}
-
-.Bold)
+        SettingRow("LOCAL STORAGE", "Game selections, profiles and session history are stored on this device.")
         }
         OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
             Text("CLEAR SESSION HISTORY", fontSize = 10.sp)
@@ -899,19 +882,24 @@ private fun SettingRow(title: String, detail: String) {
     }
 }
 
-private fun discoverGames(context: Context, prefs: android.content.SharedPreferences): List<Pair<String, String>> {
+private fun discoverLaunchableApps(context: Context): List<Pair<String, String>> {
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-    val saved = prefs.getStringSet("saved_games", emptySet()) ?: emptySet()
     return context.packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
         .mapNotNull { item ->
             val app = item.activityInfo?.applicationInfo ?: return@mapNotNull null
-            val packageName = app.packageName
-            if (packageName == context.packageName) return@mapNotNull null
-            if (app.category != ApplicationInfo.CATEGORY_GAME && !saved.contains(packageName)) return@mapNotNull null
-            item.loadLabel(context.packageManager).toString() to packageName
+            if (app.packageName == context.packageName) return@mapNotNull null
+            item.loadLabel(context.packageManager).toString() to app.packageName
         }
         .distinctBy { it.second }
         .sortedBy { it.first.lowercase(Locale.getDefault()) }
+}
+
+private fun discoverGames(context: Context, prefs: android.content.SharedPreferences): List<Pair<String, String>> {
+    val manual = prefs.getStringSet("manual_apps", emptySet()) ?: emptySet()
+    return discoverLaunchableApps(context).filter { app ->
+        val info = runCatching { context.packageManager.getApplicationInfo(app.second, 0) }.getOrNull()
+        info?.category == ApplicationInfo.CATEGORY_GAME || manual.contains(app.second)
+    }
 }
 
 private fun networkStatus(context: Context): String {
