@@ -107,6 +107,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.graphics.drawable.toBitmap
 import com.nexora.app.monitoring.DeviceMonitor
+import com.nexora.app.performance.PerformanceEngineScreen
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -128,6 +129,7 @@ private data class NavPage(val label: String, val icon: androidx.compose.ui.grap
 private val pages = listOf(
     NavPage("Home", Icons.Filled.Dashboard),
     NavPage("Games", Icons.Filled.Gamepad),
+    NavPage("Engine", Icons.Filled.Bolt),
     NavPage("Sessions", Icons.Filled.History),
     NavPage("Settings", Icons.Filled.Settings)
 )
@@ -323,6 +325,7 @@ private fun NexoraApp() {
                                 }
                             }
                         )
+                        "Engine" -> PerformanceEngineScreen()
                         "Sessions" -> SessionScreen(
                             started, activeName, elapsed, history,
                             onEnd = {
