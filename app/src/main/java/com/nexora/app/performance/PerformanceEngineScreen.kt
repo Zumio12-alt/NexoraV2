@@ -318,6 +318,8 @@ fun PerformanceEngineScreen() {
             }
         }
 
+        GameModeController(bridgeReady = bridge.running && bridge.permissionGranted)
+
         Column(
             modifier = Modifier.fillMaxWidth().background(EnginePanel, RoundedCornerShape(18.dp))
                 .border(1.dp, EngineLine, RoundedCornerShape(18.dp)).padding(15.dp),
