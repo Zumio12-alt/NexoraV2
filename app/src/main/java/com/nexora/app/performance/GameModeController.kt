@@ -1,0 +1,265 @@
+package com.nexora.app.performance
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.os.IBinder
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import rikka.shizuku.Shizuku
+import kotlin.coroutines.resume
+
+private val GamePanel = Color(0xFF14191F)
+private val GameLine = Color(0xFF29323B)
+private val GameLime = Color(0xFFC8F36A)
+private val GameText = Color(0xFFF2F5F0)
+private val GameMuted = Color(0xFF8D98A2)
+private const val GARENA_CODM = "com.garena.game.codm"
+private const val GLOBAL_CODM = "com.activision.callofduty.shooter"
+
+private data class DetectedGame(val packageName: String, val label: String)
+
+@Composable
+fun GameModeController(bridgeReady: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val detectedGames = remember { detectCodmPackages(context) }
+    var selectedGame by remember { mutableStateOf(detectedGames.firstOrNull()) }
+    var modeOutput by remember { mutableStateOf<String?>(null) }
+    var actionOutput by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember {
+        mutableStateOf(
+            if (detectedGames.isEmpty()) "Call of Duty: Mobile was not detected. Install the game and reopen NEXORA."
+            else "Check Android's available modes before applying any change."
+        )
+    }
+
+    fun perform(action: suspend (IEngineShell) -> String) {
+        if (!bridgeReady || selectedGame == null || busy) return
+        busy = true
+        status = "Connecting to Shizuku game-mode service…"
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { runGameServiceAction(context, action) }
+            }
+            result.onSuccess {
+                actionOutput = it
+                status = "Command returned. Review the result below."
+            }.onFailure {
+                actionOutput = it.message ?: it.javaClass.simpleName
+                status = "Game-mode request failed."
+            }
+            busy = false
+        }
+    }
+
+    fun refreshModes() {
+        val game = selectedGame ?: return
+        actionOutput = null
+        perform { it.queryGameModes(game.packageName) }
+    }
+
+    val output = modeOutput.orEmpty()
+    val hasStandard = output.containsMode("standard")
+    val hasPerformance = output.containsMode("performance")
+    val hasBattery = output.containsMode("battery")
+    val hasModes = hasStandard || hasPerformance || hasBattery
+
+    Column(
+        modifier = Modifier.fillMaxWidth().background(GamePanel, RoundedCornerShape(18.dp))
+            .border(1.dp, GameLine, RoundedCornerShape(18.dp)).padding(15.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text("CALL OF DUTY: MOBILE", color = GameLime, fontSize = 9.sp,
+            fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+        Text("ANDROID GAME MODE", color = GameText, fontSize = 14.sp, fontWeight = FontWeight.Black)
+        Text(
+            "Uses Android Game Manager through Shizuku. This changes the platform game-mode setting only; it does not modify game files or guarantee higher FPS.",
+            color = GameMuted, fontSize = 9.sp, lineHeight = 14.sp
+        )
+
+        if (detectedGames.isEmpty()) {
+            Text("Supported package IDs: $GARENA_CODM or $GLOBAL_CODM",
+                color = GameMuted, fontSize = 9.sp)
+        } else {
+            detectedGames.forEach { game ->
+                OutlinedButton(
+                    onClick = {
+                        selectedGame = game
+                        modeOutput = null
+                        actionOutput = null
+                        status = "Selected ${game.label}. Check available modes."
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !busy,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = if (selectedGame?.packageName == game.packageName) GameLime else GameText
+                    )
+                ) {
+                    Text(
+                        "${if (selectedGame?.packageName == game.packageName) "● " else ""}${game.label}  •  ${game.packageName}",
+                        fontSize = 9.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Text(status, color = GameMuted, fontSize = 10.sp, lineHeight = 14.sp)
+            Button(
+                onClick = { refreshModes() },
+                enabled = bridgeReady && !busy && selectedGame != null,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = GameLime, contentColor = Color(0xFF090B0E)),
+                shape = RoundedCornerShape(11.dp)
+            ) {
+                Text(if (busy) "WORKING…" else "CHECK AVAILABLE GAME MODES",
+                    fontSize = 9.sp, fontWeight = FontWeight.Black)
+            }
+
+            if (modeOutput != null) {
+                Text("ANDROID RESPONSE", color = GameLime, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                Text(modeOutput!!, color = GameText, fontSize = 9.sp, lineHeight = 13.sp)
+            }
+
+            if (hasModes) {
+                Text("SUPPORTED MODES", color = GameMuted, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (hasStandard) ModeActionButton("STANDARD", busy) {
+                        applyMode("standard")
+                    }
+                    if (hasPerformance) ModeActionButton("PERFORMANCE", busy) {
+                        applyMode("performance")
+                    }
+                    if (hasBattery) ModeActionButton("BATTERY", busy) {
+                        applyMode("battery")
+                    }
+                }
+                OutlinedButton(
+                    onClick = {
+                        val game = selectedGame ?: return@OutlinedButton
+                        perform { it.resetGameMode(game.packageName) }
+                    },
+                    enabled = bridgeReady && !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Text("RESET TO DEVICE DEFAULT", fontSize = 9.sp, fontWeight = FontWeight.Black)
+                }
+            } else if (modeOutput != null) {
+                Text("No supported standard/performance/battery mode was identified in this response. No mode buttons are enabled.",
+                    color = GameMuted, fontSize = 9.sp, lineHeight = 14.sp)
+            }
+
+            actionOutput?.let {
+                Text("LAST ACTION RESULT", color = GameLime, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                Text(it, color = GameText, fontSize = 9.sp, lineHeight = 13.sp)
+            }
+        }
+
+        if (!bridgeReady) {
+            Text("Connect Shizuku and grant NEXORA permission to use this controller.",
+                color = GameMuted, fontSize = 9.sp)
+        }
+    }
+
+    // Local action keeps the selected package fixed and verifies the resulting mode list.
+    fun unusedMarker() = Unit
+}
+
+@Composable
+private fun ModeActionButton(label: String, busy: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = !busy,
+        modifier = Modifier.weight(1f),
+        colors = ButtonDefaults.buttonColors(containerColor = GameLime, contentColor = Color(0xFF090B0E)),
+        shape = RoundedCornerShape(9.dp)
+    ) {
+        Text(label, fontSize = 8.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+private fun String.containsMode(mode: String): Boolean =
+    Regex("(?i)(?<![A-Z_])${Regex.escape(mode)}(?![A-Z_])").containsMatchIn(this)
+
+private fun detectCodmPackages(context: Context): List<DetectedGame> {
+    val candidates = listOf(
+        GARENA_CODM to "Call of Duty: Mobile • Garena",
+        GLOBAL_CODM to "Call of Duty: Mobile • Global"
+    )
+    return candidates.mapNotNull { (packageName, fallbackLabel) ->
+        runCatching {
+            val info = context.packageManager.getApplicationInfo(packageName, 0)
+            val label = context.packageManager.getApplicationLabel(info).toString()
+                .ifBlank { fallbackLabel }
+            DetectedGame(packageName, label)
+        }.getOrNull()
+    }
+}
+
+private suspend fun runGameServiceAction(
+    context: Context,
+    action: (IEngineShell) -> String
+): String = suspendCancellableCoroutine { continuation ->
+    val args = Shizuku.UserServiceArgs(
+        ComponentName(context, EngineShellUserService::class.java)
+    ).daemon(false).tag("nexora-engine-shell").processNameSuffix("nexora_engine_shell").version(2)
+
+    lateinit var connection: ServiceConnection
+    fun cleanup() {
+        runCatching { Shizuku.unbindUserService(args, connection, true) }
+    }
+    connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            val remote = IEngineShell.Stub.asInterface(binder)
+            Thread {
+                val result = runCatching { action(remote) }
+                    .getOrElse { "Remote game-mode request failed: ${it.message ?: it.javaClass.simpleName}" }
+                cleanup()
+                if (continuation.isActive) continuation.resume(result)
+            }.start()
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            cleanup()
+            if (continuation.isActive) continuation.resume("Shizuku game-mode service disconnected.")
+        }
+    }
+    continuation.invokeOnCancellation { cleanup() }
+    try {
+        Shizuku.bindUserService(args, connection)
+    } catch (error: Exception) {
+        cleanup()
+        if (continuation.isActive) {
+            continuation.resume("Unable to start game-mode service: ${error.message ?: error.javaClass.simpleName}")
+        }
+    }
+}
