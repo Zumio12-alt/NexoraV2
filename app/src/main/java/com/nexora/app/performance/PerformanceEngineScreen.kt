@@ -341,7 +341,7 @@ private suspend fun runSystemProbe(context: Context): String =
     suspendCancellableCoroutine { continuation ->
         val args = Shizuku.UserServiceArgs(
             ComponentName(context, EngineShellUserService::class.java)
-        ).daemon(false).tag("nexora-engine-shell").version(1)
+        ).daemon(false).tag("nexora-engine-shell").processNameSuffix("nexora_engine_shell").version(2)
 
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
