@@ -63,7 +63,7 @@ fun GameModeController(bridgeReady: Boolean) {
         )
     }
 
-    fun perform(action: (IEngineShell) -> String, updateModes: Boolean = false) {
+    fun perform(action: (IEngineShell) -> String, updateModes: Boolean = false, updateConfig: Boolean = false) {
         if (!bridgeReady || selectedGame == null || busy) return
         busy = true
         status = "Connecting to Shizuku game-mode service…"
@@ -74,6 +74,7 @@ fun GameModeController(bridgeReady: Boolean) {
             result.onSuccess {
                 actionOutput = it
                 if (updateModes) modeOutput = it
+                if (updateConfig) configOutput = it
                 status = "Command returned. Review the result below."
             }.onFailure {
                 actionOutput = it.message ?: it.javaClass.simpleName
@@ -92,7 +93,7 @@ fun GameModeController(bridgeReady: Boolean) {
     fun refreshCustomConfig() {
         val game = selectedGame ?: return
         configOutput = "Reading Android custom configuration…"
-        perform({ it.queryGameConfigs(game.packageName) })
+        perform({ it.queryGameConfigs(game.packageName) }, updateConfig = true)
     }
 
     fun applyMode(mode: String) {
