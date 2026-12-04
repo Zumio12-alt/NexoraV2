@@ -176,7 +176,7 @@ fun GameModeController(bridgeReady: Boolean) {
                 OutlinedButton(
                     onClick = {
                         val game = selectedGame ?: return@OutlinedButton
-                        perform { it.resetGameMode(game.packageName) }
+                        perform({ it.resetGameMode(game.packageName) })
                     },
                     enabled = bridgeReady && !busy,
                     modifier = Modifier.fillMaxWidth(),
