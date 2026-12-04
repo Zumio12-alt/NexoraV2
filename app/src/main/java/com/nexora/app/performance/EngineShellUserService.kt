@@ -33,7 +33,24 @@ class EngineShellUserService : IEngineShell.Stub() {
         if (!validPackage(packageName)) return "Rejected: invalid package name"
         val current = runCommand("cmd game list-configs $packageName 2>&1")
         val options = runCommand("cmd game help 2>&1")
-        return "CURRENT CONFIGURATION\\n$current\\n\\nANDROID GAME MANAGER HELP\\n$options"
+        return "CURRENT CONFIGURATION\n$current\n\nANDROID GAME MANAGER HELP\n$options"
+    }
+
+    override fun applyGameConfig(packageName: String, fps: String, downscale: String): String {
+        if (!validPackage(packageName)) return "Rejected: invalid package name"
+        if (fps !in setOf("30", "45", "60", "90", "120", "disable")) return "Rejected: unsupported FPS value"
+        if (downscale !in setOf("0.3", "0.35", "0.4", "0.45", "0.5", "0.55", "0.6", "0.65", "0.7", "0.75", "0.8", "0.85", "0.9", "disable")) {
+            return "Rejected: unsupported resolution scale"
+        }
+        val args = buildString {
+            if (fps != "disable") append("--fps $fps ")
+            else append("--fps disable ")
+            if (downscale != "disable") append("--downscale $downscale ")
+            else append("--downscale disable ")
+        }.trim()
+        val result = runCommand("cmd game set $args $packageName 2>&1")
+        val verification = runCommand("cmd game list-configs $packageName 2>&1")
+        return "APPLY RESULT\n$result\n\nCONFIGURATION AFTER APPLY\n$verification"
     }
 
     override fun applyGameMode(packageName: String, mode: String): String {
