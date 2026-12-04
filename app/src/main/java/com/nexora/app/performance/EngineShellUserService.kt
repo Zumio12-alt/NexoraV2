@@ -29,6 +29,13 @@ class EngineShellUserService : IEngineShell.Stub() {
         return runCommand("cmd game list-modes $packageName 2>&1")
     }
 
+    override fun queryGameConfigs(packageName: String): String {
+        if (!validPackage(packageName)) return "Rejected: invalid package name"
+        val current = runCommand("cmd game list-configs $packageName 2>&1")
+        val options = runCommand("cmd game help 2>&1")
+        return "CURRENT CONFIGURATION\\n$current\\n\\nANDROID GAME MANAGER HELP\\n$options"
+    }
+
     override fun applyGameMode(packageName: String, mode: String): String {
         if (!validPackage(packageName)) return "Rejected: invalid package name"
         if (mode !in setOf("standard", "performance", "battery")) return "Rejected: unsupported mode"
