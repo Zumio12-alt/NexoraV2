@@ -320,6 +320,8 @@ fun PerformanceEngineScreen() {
 
         GameModeController(bridgeReady = bridge.running && bridge.permissionGranted)
 
+        PerformanceLabScreen()
+
         Column(
             modifier = Modifier.fillMaxWidth().background(EnginePanel, RoundedCornerShape(18.dp))
                 .border(1.dp, EngineLine, RoundedCornerShape(18.dp)).padding(15.dp),
@@ -331,7 +333,7 @@ fun PerformanceEngineScreen() {
             }
             Text("Bridge connected • diagnostics ready", color = EngineLime, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Next modules: verified game-mode interfaces, supported system controls, and repeatable before/after performance tests.",
+                "Performance Lab active • repeatable system-level before/after measurements.",
                 color = EngineMuted, fontSize = 10.sp, lineHeight = 15.sp
             )
         }
