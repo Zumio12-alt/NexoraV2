@@ -837,7 +837,6 @@ private fun SettingsScreen(onRefresh: () -> Unit, onClear: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
         PageIntro("PREFERENCES", "Your setup. Your rules.", "LOCAL CONFIGURATION")
         SettingRow("LOCAL STORAGE", "Game selections, profiles and session history are stored on this device.")
-        }
         OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) {
             Text("CLEAR SESSION HISTORY", fontSize = 10.sp)
         }
