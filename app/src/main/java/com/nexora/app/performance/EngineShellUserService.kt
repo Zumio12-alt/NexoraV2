@@ -38,7 +38,7 @@ class EngineShellUserService : IEngineShell.Stub() {
 
     override fun applyGameMode(packageName: String, mode: String): String {
         if (!validPackage(packageName)) return "Rejected: invalid package name"
-        if (mode !in setOf("standard", "performance", "battery")) return "Rejected: unsupported mode"
+        if (mode !in setOf("standard", "performance", "battery", "custom")) return "Rejected: unsupported mode"
         return runCommand("cmd game mode $mode $packageName 2>&1")
     }
 
