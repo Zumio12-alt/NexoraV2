@@ -62,7 +62,7 @@ fun GameModeController(bridgeReady: Boolean) {
         )
     }
 
-    fun perform(action: suspend (IEngineShell) -> String, updateModes: Boolean = false) {
+    fun perform(action: (IEngineShell) -> String, updateModes: Boolean = false) {
         if (!bridgeReady || selectedGame == null || busy) return
         busy = true
         status = "Connecting to Shizuku game-mode service…"
