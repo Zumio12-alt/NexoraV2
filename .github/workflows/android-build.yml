@@ -1,4 +1,5 @@
 name: NEXORA Android Build
+# Includes the CODM custom game-mode reader and Shizuku bridge updates.
 
 on:
   push:
