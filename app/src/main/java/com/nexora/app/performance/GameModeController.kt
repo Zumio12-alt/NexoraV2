@@ -54,6 +54,7 @@ fun GameModeController(bridgeReady: Boolean) {
     var selectedGame by remember { mutableStateOf(detectedGames.firstOrNull()) }
     var modeOutput by remember { mutableStateOf<String?>(null) }
     var actionOutput by remember { mutableStateOf<String?>(null) }
+    var configOutput by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember {
         mutableStateOf(
@@ -88,6 +89,12 @@ fun GameModeController(bridgeReady: Boolean) {
         perform({ it.queryGameModes(game.packageName) }, updateModes = true)
     }
 
+    fun refreshCustomConfig() {
+        val game = selectedGame ?: return
+        configOutput = "Reading Android custom configuration…"
+        perform({ it.queryGameConfigs(game.packageName) })
+    }
+
     fun applyMode(mode: String) {
         val game = selectedGame ?: return
         actionOutput = null
@@ -102,7 +109,8 @@ fun GameModeController(bridgeReady: Boolean) {
     val hasStandard = output.containsMode("standard")
     val hasPerformance = output.containsMode("performance")
     val hasBattery = output.containsMode("battery")
-    val hasModes = hasStandard || hasPerformance || hasBattery
+    val hasCustom = output.containsMode("custom")
+    val hasModes = hasStandard || hasPerformance || hasBattery || hasCustom
 
     Column(
         modifier = Modifier.fillMaxWidth().background(GamePanel, RoundedCornerShape(18.dp))
@@ -127,6 +135,7 @@ fun GameModeController(bridgeReady: Boolean) {
                         selectedGame = game
                         modeOutput = null
                         actionOutput = null
+                        configOutput = null
                         status = "Selected ${game.label}. Check available modes."
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -155,6 +164,20 @@ fun GameModeController(bridgeReady: Boolean) {
                     fontSize = 9.sp, fontWeight = FontWeight.Black)
             }
 
+            OutlinedButton(
+                onClick = { refreshCustomConfig() },
+                enabled = bridgeReady && !busy && selectedGame != null,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text(if (busy) "READING…" else "READ CUSTOM FPS / RESOLUTION CONFIG",
+                    fontSize = 9.sp, fontWeight = FontWeight.Black)
+            }
+            configOutput?.let {
+                Text("CUSTOM CONFIGURATION", color = GameLime, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                Text(it, color = GameText, fontSize = 9.sp, lineHeight = 13.sp)
+            }
+
             if (modeOutput != null) {
                 Text("ANDROID RESPONSE", color = GameLime, fontSize = 8.sp, fontWeight = FontWeight.Black)
                 Text(modeOutput!!, color = GameText, fontSize = 9.sp, lineHeight = 13.sp)
@@ -171,6 +194,9 @@ fun GameModeController(bridgeReady: Boolean) {
                     }
                     if (hasBattery) ModeActionButton(Modifier.weight(1f), "BATTERY", busy) {
                         applyMode("battery")
+                    }
+                    if (hasCustom) ModeActionButton(Modifier.weight(1f), "CUSTOM", busy) {
+                        applyMode("custom")
                     }
                 }
                 OutlinedButton(
@@ -240,7 +266,7 @@ private suspend fun runGameServiceAction(
 ): String = suspendCancellableCoroutine { continuation ->
     val args = Shizuku.UserServiceArgs(
         ComponentName(context, EngineShellUserService::class.java)
-    ).daemon(false).tag("nexora-engine-shell").processNameSuffix("nexora_engine_shell").version(2)
+    ).daemon(false).tag("nexora-engine-shell").processNameSuffix("nexora_engine_shell").version(3)
 
     lateinit var connection: ServiceConnection
     fun cleanup() {
