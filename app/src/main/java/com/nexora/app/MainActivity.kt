@@ -644,8 +644,8 @@ private fun GameLibrary(context: Context, games: List<Pair<String, String>>, pre
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("LIBRARY / 01", color = Cyan, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                Text("Your games.", color = White, fontSize = 31.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black, letterSpacing = (-1).sp)
-                Text(games.size.toString() + " TITLES IN YOUR VAULT", color = SecondaryText, fontSize = 8.sp, letterSpacing = 1.sp)
+                Text("Game space", color = White, fontSize = 31.sp, lineHeight = 35.sp, fontWeight = FontWeight.Black, letterSpacing = (-1.1).sp)
+                Text(games.size.toString() + " APPS  ·  YOUR PERSONAL LIBRARY", color = SecondaryText, fontSize = 8.sp, letterSpacing = 1.sp)
             }
             Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Cyan, Color(0xFF8292FF)))), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Gamepad, null, tint = Night, modifier = Modifier.size(29.dp))
@@ -691,7 +691,12 @@ private fun GameLibrary(context: Context, games: List<Pair<String, String>>, pre
                 onRemove = {
                     val updated = manualApps.toMutableSet().apply { remove(game.second) }
                     manualApps = updated
-                    prefs.edit().putStringSet("manual_apps", updated).apply()
+                    val hidden = (prefs.getStringSet("hidden_apps", emptySet()) ?: emptySet()).toMutableSet()
+                    hidden.add(game.second)
+                    prefs.edit()
+                        .putStringSet("manual_apps", updated)
+                        .putStringSet("hidden_apps", hidden)
+                        .apply()
                     onRefresh()
                 },
                 onLaunch = { onLaunch(game.second) }, onStart = { onStart(game) })
@@ -729,7 +734,13 @@ private fun GameLibrary(context: Context, games: List<Pair<String, String>>, pre
                                 TextButton(enabled = !added, onClick = {
                                     val set = (prefs.getStringSet("manual_apps", emptySet()) ?: emptySet()).toMutableSet()
                                     set.add(app.second)
-                                    prefs.edit().putStringSet("manual_apps", set).apply()
+                                    manualApps = set.toSet()
+                                    val hidden = (prefs.getStringSet("hidden_apps", emptySet()) ?: emptySet()).toMutableSet()
+                                    hidden.remove(app.second)
+                                    prefs.edit()
+                                        .putStringSet("manual_apps", set)
+                                        .putStringSet("hidden_apps", hidden)
+                                        .apply()
                                     onRefresh()
                                     showPicker = false
                                 }) { Text(if (added) "ADDED" else "ADD", color = if (added) SecondaryText else Cyan, fontSize = 9.sp, fontWeight = FontWeight.Black) }
@@ -770,51 +781,68 @@ private fun GameCard(game: Pair<String, String>, saved: Boolean, profile: String
     var menu by remember { mutableStateOf(false) }
     var selected by remember(game.second, profile) { mutableStateOf(profile) }
     val tint = when (selected) { "Performance" -> Cyan; "Battery saver" -> Green; else -> Violet }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(SurfaceA)
-        .border(1.dp, if (saved) Violet.copy(alpha = 0.6f) else Hairline, RoundedCornerShape(18.dp)).padding(13.dp),
-        verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-            AppIcon(game.second, 58.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(game.first, color = White, fontSize = 14.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(game.second, color = SecondaryText, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (manuallyAdded) "MANUALLY ADDED" else "INSTALLED GAME",
-                    color = if (manuallyAdded) Violet else Cyan, fontSize = 7.sp, fontWeight = FontWeight.Black, letterSpacing = 0.6.sp)
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF1B252D), Color(0xFF11171D), Color(0xFF171A24))))
+            .border(1.dp, if (saved) Violet.copy(alpha = 0.75f) else Color(0xFF2A3741), RoundedCornerShape(22.dp))
+            .padding(15.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box {
+                AppIcon(game.second, 62.dp)
+                Box(Modifier.align(Alignment.BottomEnd).size(15.dp).clip(CircleShape)
+                    .background(if (manuallyAdded) Violet else Cyan).border(2.dp, SurfaceA, CircleShape))
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(game.first, color = White, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(game.second, color = SecondaryText, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (manuallyAdded) "PERSONAL APP" else "DETECTED GAME",
+                    color = if (manuallyAdded) Violet else Cyan, fontSize = 8.sp,
+                    fontWeight = FontWeight.Black, letterSpacing = 0.9.sp)
+            }
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Icon(Icons.Filled.Star, if (saved) "Remove favorite" else "Add favorite",
                     tint = if (saved) Color(0xFFFFC979) else SecondaryText,
-                    modifier = Modifier.clickable(onClick = onSave).padding(7.dp).size(20.dp))
+                    modifier = Modifier.clickable(onClick = onSave).padding(5.dp).size(21.dp))
                 if (manuallyAdded) {
-                    TextButton(onClick = onRemove) {
+                    TextButton(onClick = onRemove, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 7.dp, vertical = 2.dp)) {
                         Text("REMOVE", color = Color(0xFFFF9A91), fontSize = 8.sp, fontWeight = FontWeight.Black)
                     }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(SurfaceB).clickable { menu = true }
-            .padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween) {
-            Column {
-                Text("PLAY PROFILE", color = SecondaryText, fontSize = 7.sp, fontWeight = FontWeight.Black)
-                Text(selected.uppercase(), color = tint, fontSize = 9.sp, fontWeight = FontWeight.Black)
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp))
+                .background(Color(0xFF0C1217)).clickable { menu = true }
+                .padding(horizontal = 13.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("PER-APP PROFILE", color = SecondaryText, fontSize = 7.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text(selected, color = tint, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
             }
-            Text("CHANGE  ▾", color = Cyan, fontSize = 8.sp, fontWeight = FontWeight.Black)
+            Text("EDIT  ↗", color = Cyan, fontSize = 8.sp, fontWeight = FontWeight.Black)
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 listOf("Balanced", "Performance", "Battery saver").forEach { option ->
                     DropdownMenuItem(text = { Text(option) }, onClick = { selected = option; onProfile(option); menu = false })
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onLaunch, modifier = Modifier.weight(1f).height(42.dp), shape = RoundedCornerShape(10.dp),
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Button(onClick = onLaunch, modifier = Modifier.weight(1f).height(44.dp), shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)) {
-                Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(17.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("LAUNCH", fontSize = 9.sp, fontWeight = FontWeight.Black)
+                Icon(Icons.Filled.PlayArrow, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("PLAY NOW", fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
             }
-            OutlinedButton(onClick = onStart, enabled = !activeSession, modifier = Modifier.weight(1f).height(42.dp),
-                shape = RoundedCornerShape(10.dp)) { Text(if (activeSession) "TRACKING" else "TRACK SESSION", fontSize = 8.sp, fontWeight = FontWeight.Black) }
+            OutlinedButton(onClick = onStart, enabled = !activeSession, modifier = Modifier.weight(1f).height(44.dp),
+                shape = RoundedCornerShape(12.dp)) {
+                Text(if (activeSession) "SESSION ACTIVE" else "TRACK TIME", fontSize = 8.sp, fontWeight = FontWeight.Black)
+            }
         }
     }
 }
@@ -917,7 +945,9 @@ private fun discoverLaunchableApps(context: Context): List<Pair<String, String>>
 
 private fun discoverGames(context: Context, prefs: android.content.SharedPreferences): List<Pair<String, String>> {
     val manual = prefs.getStringSet("manual_apps", emptySet()) ?: emptySet()
+    val hidden = prefs.getStringSet("hidden_apps", emptySet()) ?: emptySet()
     return discoverLaunchableApps(context).filter { app ->
+        if (hidden.contains(app.second)) return@filter false
         val info = runCatching { context.packageManager.getApplicationInfo(app.second, 0) }.getOrNull()
         info?.category == ApplicationInfo.CATEGORY_GAME || manual.contains(app.second)
     }
