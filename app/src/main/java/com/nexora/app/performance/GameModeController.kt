@@ -62,7 +62,7 @@ fun GameModeController(bridgeReady: Boolean) {
         )
     }
 
-    fun perform(action: suspend (IEngineShell) -> String) {
+    fun perform(action: suspend (IEngineShell) -> String, updateModes: Boolean = false) {
         if (!bridgeReady || selectedGame == null || busy) return
         busy = true
         status = "Connecting to Shizuku game-mode service…"
@@ -72,6 +72,7 @@ fun GameModeController(bridgeReady: Boolean) {
             }
             result.onSuccess {
                 actionOutput = it
+                if (updateModes) modeOutput = it
                 status = "Command returned. Review the result below."
             }.onFailure {
                 actionOutput = it.message ?: it.javaClass.simpleName
@@ -84,7 +85,17 @@ fun GameModeController(bridgeReady: Boolean) {
     fun refreshModes() {
         val game = selectedGame ?: return
         actionOutput = null
-        perform { it.queryGameModes(game.packageName) }
+        perform({ it.queryGameModes(game.packageName) }, updateModes = true)
+    }
+
+    fun applyMode(mode: String) {
+        val game = selectedGame ?: return
+        actionOutput = null
+        perform({
+            val applied = it.applyGameMode(game.packageName, mode)
+            val verified = it.queryGameModes(game.packageName)
+            "$applied\n\nVERIFIED MODE LIST\n$verified"
+        }, updateModes = true)
     }
 
     val output = modeOutput.orEmpty()
@@ -152,13 +163,13 @@ fun GameModeController(bridgeReady: Boolean) {
             if (hasModes) {
                 Text("SUPPORTED MODES", color = GameMuted, fontSize = 8.sp, fontWeight = FontWeight.Black)
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    if (hasStandard) ModeActionButton("STANDARD", busy) {
+                    if (hasStandard) ModeActionButton(Modifier.weight(1f), "STANDARD", busy) {
                         applyMode("standard")
                     }
-                    if (hasPerformance) ModeActionButton("PERFORMANCE", busy) {
+                    if (hasPerformance) ModeActionButton(Modifier.weight(1f), "PERFORMANCE", busy) {
                         applyMode("performance")
                     }
-                    if (hasBattery) ModeActionButton("BATTERY", busy) {
+                    if (hasBattery) ModeActionButton(Modifier.weight(1f), "BATTERY", busy) {
                         applyMode("battery")
                     }
                 }
@@ -190,16 +201,14 @@ fun GameModeController(bridgeReady: Boolean) {
         }
     }
 
-    // Local action keeps the selected package fixed and verifies the resulting mode list.
-    fun unusedMarker() = Unit
 }
 
 @Composable
-private fun ModeActionButton(label: String, busy: Boolean, onClick: () -> Unit) {
+private fun ModeActionButton(modifier: Modifier, label: String, busy: Boolean, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         enabled = !busy,
-        modifier = Modifier.weight(1f),
+        modifier = modifier,
         colors = ButtonDefaults.buttonColors(containerColor = GameLime, contentColor = Color(0xFF090B0E)),
         shape = RoundedCornerShape(9.dp)
     ) {
