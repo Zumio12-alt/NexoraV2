@@ -636,7 +636,7 @@ private fun GameLibrary(context: Context, games: List<Pair<String, String>>, pre
     var pickerQuery by remember { mutableStateOf("") }
     var availableApps by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     var favorites by remember { mutableStateOf(prefs.getStringSet("saved_games", emptySet())?.toSet() ?: emptySet()) }
-    val manualApps = remember { prefs.getStringSet("manual_apps", emptySet())?.toSet() ?: emptySet() }
+    var manualApps by remember { mutableStateOf(prefs.getStringSet("manual_apps", emptySet())?.toSet() ?: emptySet()) }
     val visible = games.filter { it.first.contains(query, true) || it.second.contains(query, true) }
         .filter { !favoritesOnly || favorites.contains(it.second) }
         .sortedWith(compareByDescending<Pair<String, String>> { favorites.contains(it.second) }.thenBy { it.first.lowercase(Locale.getDefault()) })
@@ -687,7 +687,14 @@ private fun GameLibrary(context: Context, games: List<Pair<String, String>>, pre
                     if (saved) updated.remove(game.second) else updated.add(game.second)
                     favorites = updated
                     prefs.edit().putStringSet("saved_games", updated).apply()
-                }, onLaunch = { onLaunch(game.second) }, onStart = { onStart(game) })
+                },
+                onRemove = {
+                    val updated = manualApps.toMutableSet().apply { remove(game.second) }
+                    manualApps = updated
+                    prefs.edit().putStringSet("manual_apps", updated).apply()
+                    onRefresh()
+                },
+                onLaunch = { onLaunch(game.second) }, onStart = { onStart(game) })
         }
     }
     if (showPicker) {
@@ -729,7 +736,14 @@ private fun GameLibrary(context: Context, games: List<Pair<String, String>>, pre
                             }
                         }
                     }
-                    TextButton(onClick = { showPicker = false }, modifier = Modifier.align(Alignment.End)) { Text("DONE", color = Cyan) }
+                    Button(
+                        onClick = { showPicker = false },
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Night)
+                    ) {
+                        Text("DONE", fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    }
                 }
             }
         }
@@ -751,7 +765,8 @@ private fun AppIcon(packageName: String, size: androidx.compose.ui.unit.Dp) {
 
 @Composable
 private fun GameCard(game: Pair<String, String>, saved: Boolean, profile: String, manuallyAdded: Boolean,
-    activeSession: Boolean, onProfile: (String) -> Unit, onSave: () -> Unit, onLaunch: () -> Unit, onStart: () -> Unit) {
+    activeSession: Boolean, onProfile: (String) -> Unit, onSave: () -> Unit, onRemove: () -> Unit,
+    onLaunch: () -> Unit, onStart: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var selected by remember(game.second, profile) { mutableStateOf(profile) }
     val tint = when (selected) { "Performance" -> Cyan; "Battery saver" -> Green; else -> Violet }
@@ -766,9 +781,16 @@ private fun GameCard(game: Pair<String, String>, saved: Boolean, profile: String
                 Text(if (manuallyAdded) "MANUALLY ADDED" else "INSTALLED GAME",
                     color = if (manuallyAdded) Violet else Cyan, fontSize = 7.sp, fontWeight = FontWeight.Black, letterSpacing = 0.6.sp)
             }
-            Icon(Icons.Filled.Star, if (saved) "Remove favorite" else "Add favorite",
-                tint = if (saved) Color(0xFFFFC979) else SecondaryText,
-                modifier = Modifier.clickable(onClick = onSave).padding(7.dp).size(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Icon(Icons.Filled.Star, if (saved) "Remove favorite" else "Add favorite",
+                    tint = if (saved) Color(0xFFFFC979) else SecondaryText,
+                    modifier = Modifier.clickable(onClick = onSave).padding(7.dp).size(20.dp))
+                if (manuallyAdded) {
+                    TextButton(onClick = onRemove) {
+                        Text("REMOVE", color = Color(0xFFFF9A91), fontSize = 8.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+            }
         }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(SurfaceB).clickable { menu = true }
             .padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically,
