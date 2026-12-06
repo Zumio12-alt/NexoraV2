@@ -210,7 +210,7 @@ private fun readSavedReports(prefs: android.content.SharedPreferences): List<Sav
             item.optLong("durationMs"),
             item.optInt("sampleCount"),
             item.optLong("minimumAvailableRamMb"),
-            item.optDouble("averageBatteryTempC", -1.0).toFloat(),
+            item.optDouble("lastBatteryTempC", -1.0).toFloat(),
             item.optInt("peakThermalStatus", -1),
             (0 until eventArray.length()).map { eventArray.getString(it) }
         )
