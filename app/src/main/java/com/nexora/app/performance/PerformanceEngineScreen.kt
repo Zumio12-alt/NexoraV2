@@ -333,7 +333,7 @@ fun PerformanceEngineScreen() {
             }
             Text("Bridge connected • diagnostics ready", color = EngineLime, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Performance Lab active • repeatable system-level before/after measurements.",
+                "Background stability monitor available • service-based live telemetry.",
                 color = EngineMuted, fontSize = 10.sp, lineHeight = 15.sp
             )
         }
