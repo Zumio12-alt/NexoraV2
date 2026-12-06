@@ -164,7 +164,7 @@ class StabilityMonitorService : Service() {
                 put("durationMs", (System.currentTimeMillis() - started).coerceAtLeast(0L))
                 put("sampleCount", prefs.getInt(KEY_SAMPLES, 0) + if (latest == null) 0 else 1)
                 put("minimumAvailableRamMb", prefs.getLong(KEY_MIN_RAM, 0L))
-                put("averageBatteryTempC", averageTemp.toDouble())
+                put("lastBatteryTempC", averageTemp.toDouble())
                 put("peakThermalStatus", prefs.getInt(KEY_PEAK_THERMAL, -1))
                 put("events", JSONArray(events.map { it.substringAfter("|") }))
             }
